@@ -579,3 +579,25 @@ details p {
     scroll-behavior: auto;
   }
 }
+
+/* screenshot della panoramica: quello giusto per il tema attivo (segue anche il pulsante) */
+.solo-chiaro {
+  display: block;
+}
+.solo-scuro {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .solo-chiaro {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .solo-scuro {
+    display: block;
+  }
+}
+:root[data-theme="dark"] .solo-chiaro {
+  display: none;
+}
+:root[data-theme="dark"] .solo-scuro {
+  display: block;
+}

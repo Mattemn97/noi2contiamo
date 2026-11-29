@@ -1,8 +1,18 @@
-# Pubblica il sito di presentazione con la demo su GitHub Pages. Solo a mano (Actions > Sito > Run workflow):
-# i controlli restano in locale, come scritto in AGENTS.md.
+# Pubblica il sito di presentazione con la demo su GitHub Pages: in automatico a ogni push su main che tocca
+# il sito o la demo (costruita da apps/web e packages), oppure a mano (Actions > Sito > Run workflow).
 name: Sito
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "scripts/build-site.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/sito.yml"
   workflow_dispatch:
 
 permissions:
