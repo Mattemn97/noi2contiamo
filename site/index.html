@@ -15,25 +15,43 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="img/panoramica.jpg" />
-    <meta name="theme-color" content="#1f6f5c" />
+    <meta name="theme-color" content="#6d4dff" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="mf-theme.css" />
     <link rel="stylesheet" href="stile.css" />
+    <script src="mf-theme.js"></script>
   </head>
   <body>
     <a class="salta" href="#contenuto">Vai al contenuto</a>
-    <header class="testata">
-      <div class="larghezza testata-riga">
-        <a class="marchio" href="#">
-          <img src="icon.svg" alt="" width="32" height="32" />
-          <span>Noi2Contiamo</span>
-        </a>
-        <nav aria-label="Sezioni">
-          <a href="#funzioni">Funzioni</a>
-          <a href="#demo">Demo</a>
-          <a href="#installa">Installa</a>
-          <a href="#domande">Domande</a>
-          <a class="nav-github" href="https://github.com/Mattemn97/noi2contiamo">GitHub</a>
-        </nav>
+    <header class="mf-topbar">
+      <a class="mf-home" href="https://mattemn97.github.io/" title="Torna al sito di Matteo Filippini"
+        ><span class="mf-mark">MF</span><span class="mf-home-name">&larr; Tutti i progetti</span></a
+      >
+      <span class="mf-sep">/</span>
+      <a class="mf-home" href="#"
+        ><img class="marchio-icona" src="icon.svg" alt="" width="28" height="28" /><span class="mf-app-title"
+          >Noi2Contiamo</span
+        ></a
+      >
+      <nav aria-label="Sezioni">
+        <a href="#funzioni">Funzioni</a>
+        <a href="#demo">Demo</a>
+        <a href="#installa">Installa</a>
+        <a href="#domande">Domande</a>
+      </nav>
+      <div class="mf-topbar-actions">
+        <a
+          class="mf-icon-btn"
+          href="https://github.com/Mattemn97/noi2contiamo"
+          target="_blank"
+          rel="noopener"
+          aria-label="Codice su GitHub"
+          ><i class="fa-brands fa-github"></i
+        ></a>
+        <button class="mf-icon-btn" id="mfTheme" type="button" aria-label="Cambia tema">
+          <i class="fa-solid fa-circle-half-stroke"></i>
+        </button>
       </div>
     </header>
 

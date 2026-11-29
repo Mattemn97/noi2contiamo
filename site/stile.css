@@ -1,42 +1,23 @@
-/* Sito di presentazione: stessi colori dell'app (apps/web/src/ui/tokens.css), tema chiaro e scuro. */
+/* Sito di presentazione: palette, font e tema chiaro/scuro del sito di Matteo Filippini (mf-theme.css).
+   Qui solo alias verso quei token, così le regole sotto restano leggibili. */
 :root {
-  color-scheme: light dark;
-  --pagina: #f9f9f7;
-  --superficie: #fcfcfb;
-  --rialzata: #ffffff;
-  --incassata: #f0efec;
-  --testo: #0b0b0b;
-  --testo-2: #52514e;
-  --testo-3: #6f6e69;
-  --bordo: #e1e0d9;
-  --bordo-forte: #8f8e88;
-  --accento: #1f6f5c;
-  --accento-hover: #185a4b;
-  --su-accento: #ffffff;
-  --accento-tenue: #e3f1ec;
-  --ombra: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 8%);
-  --raggio: 14px;
-  --carattere: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pagina: #0d0d0d;
-    --superficie: #1a1a19;
-    --rialzata: #232322;
-    --incassata: #121211;
-    --testo: #f0efec;
-    --testo-2: #c3c2b7;
-    --testo-3: #8f8e88;
-    --bordo: #2c2c2a;
-    --bordo-forte: #8f8e88;
-    --accento: #5cc2a6;
-    --accento-hover: #7fd3bb;
-    --su-accento: #0b0b0b;
-    --accento-tenue: #15312a;
-    --ombra: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 40%);
-  }
+  --pagina: var(--bg);
+  --superficie: var(--bg-2);
+  --rialzata: var(--surface);
+  --incassata: var(--bg-2);
+  --testo: var(--text);
+  --testo-2: var(--muted);
+  --testo-3: var(--muted);
+  --bordo: var(--border);
+  --bordo-forte: color-mix(in srgb, var(--muted) 45%, transparent);
+  --accento: var(--primary);
+  --accento-hover: var(--primary-2);
+  --su-accento: var(--on-primary);
+  --accento-tenue: color-mix(in srgb, var(--primary) 10%, transparent);
+  --ombra: var(--shadow);
+  --raggio: var(--radius);
+  --carattere: var(--font);
+  --mono: var(--font-mono);
 }
 
 *,
@@ -52,7 +33,6 @@ html {
 
 body {
   margin: 0;
-  background: var(--pagina);
   color: var(--testo);
   font-family: var(--carattere);
   font-size: 1.0625rem;
@@ -90,6 +70,7 @@ code {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   line-height: 1.2;
   margin: 0 0 0.5em;
 }
@@ -130,53 +111,31 @@ h3 {
   width: min(760px, 100% - 32px);
 }
 
-/* Testata */
-.testata {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: color-mix(in srgb, var(--pagina) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--bordo);
-}
-
-.testata-riga {
+/* Testata (base in mf-theme.css) */
+.mf-topbar nav {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 60px;
-}
-
-.marchio {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--testo);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.testata nav {
-  display: flex;
-  gap: 4px 18px;
+  gap: 4px 16px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-left: auto;
 }
 
-.testata nav a {
-  color: var(--testo-2);
+.mf-topbar nav a {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.mf-topbar nav a:hover {
+  color: var(--primary);
   text-decoration: none;
-  font-size: 0.95rem;
 }
 
-.testata nav a:hover {
-  color: var(--testo);
+.mf-topbar .mf-topbar-actions {
+  margin-left: 0;
 }
 
-.testata .nav-github {
-  color: var(--accento);
-  font-weight: 600;
+.marchio-icona {
+  flex: none;
 }
 
 /* Eroe */
@@ -192,6 +151,7 @@ h3 {
 }
 
 .occhiello {
+  font-family: var(--font-mono);
   color: var(--accento);
   font-weight: 600;
   font-size: 0.9rem;
@@ -216,6 +176,11 @@ h3 {
 }
 
 .bottone {
+  font-family: var(--font);
+  transition:
+    transform 0.2s,
+    border-color 0.2s,
+    color 0.2s;
   display: inline-flex;
   align-items: center;
   min-height: 46px;
@@ -229,19 +194,21 @@ h3 {
 }
 
 .bottone:hover {
-  color: var(--testo);
-  border-color: var(--testo);
+  transform: translateY(-2px);
+  color: var(--accento);
+  border-color: var(--accento);
+  text-decoration: none;
 }
 
 .bottone.primario {
-  background: var(--accento);
-  border-color: var(--accento);
+  background: var(--gradient);
+  border-color: transparent;
+  box-shadow: 0 8px 22px -10px var(--primary);
   color: var(--su-accento);
 }
 
 .bottone.primario:hover {
-  background: var(--accento-hover);
-  border-color: var(--accento-hover);
+  border-color: transparent;
   color: var(--su-accento);
 }
 
@@ -267,7 +234,7 @@ h3 {
 /* Striscia */
 .striscia {
   border-block: 1px solid var(--bordo);
-  background: var(--superficie);
+  background: var(--rialzata);
 }
 
 .striscia ul {
@@ -309,6 +276,8 @@ h3 {
 }
 
 .scheda {
+  box-shadow: var(--ombra);
+  backdrop-filter: blur(14px);
   background: var(--rialzata);
   border: 1px solid var(--bordo);
   border-radius: var(--raggio);
@@ -366,7 +335,7 @@ h3 {
 
 /* Demo */
 .demo {
-  background: var(--superficie);
+  background: color-mix(in srgb, var(--surface-solid) 55%, transparent);
   border-block: 1px solid var(--bordo);
 }
 
@@ -390,8 +359,8 @@ h3 {
 }
 
 .demo-schede button[aria-pressed="true"] {
-  background: var(--accento);
-  border-color: var(--accento);
+  background: var(--gradient);
+  border-color: transparent;
   color: var(--su-accento);
 }
 
@@ -592,7 +561,11 @@ details p {
 }
 
 @media (max-width: 560px) {
-  .testata nav a:not(.nav-github):not([href="#demo"]) {
+  .mf-topbar nav a:not([href="#demo"]) {
+    display: none;
+  }
+
+  .mf-app-title {
     display: none;
   }
 
