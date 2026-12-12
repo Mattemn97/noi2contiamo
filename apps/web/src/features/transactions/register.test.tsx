@@ -192,6 +192,40 @@ describe("registro movimenti", () => {
     await expect.poll(() => within(after).queryByText("Mercato")).toBeNull();
   });
 
+  it("seleziona tutta la pagina, cambia categoria in blocco e poi elimina i selezionati", async () => {
+    const user = userEvent.setup();
+    const { adapter, familyId, docs } = await seeded();
+    renderApp(adapter, "/movimenti?periodo=tutto");
+    await registerTable();
+    await user.click(screen.getByRole("checkbox", { name: "Seleziona i movimenti di questa pagina" }));
+    const group = await screen.findByRole("group", { name: "Azioni sui movimenti selezionati" });
+    expect(within(group).getByText(`Selezionati: ${docs.length}`)).toBeTruthy();
+
+    await user.click(within(group).getByRole("button", { name: /Categoria/ }));
+    await user.click(await screen.findByRole("option", { name: "Da categorizzare" }));
+    await user.click(within(group).getByRole("button", { name: "Cambia categoria" }));
+    expect(await screen.findByText(/Movimenti aggiornati/)).toBeTruthy();
+    const list = await adapter.list(familyId, "transactions");
+    expect(
+      list.ok && list.value.docs.filter((d) => d.type !== "transfer").every((d) => d.categoryId === null),
+    ).toBe(true);
+
+    await user.click(screen.getByRole("checkbox", { name: "Seleziona i movimenti di questa pagina" }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "Azioni sui movimenti selezionati" })).getByRole(
+        "button",
+        {
+          name: "Elimina selezionati",
+        },
+      ),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Elimina" }));
+    expect(await screen.findByText(`Movimenti eliminati: ${docs.length}.`)).toBeTruthy();
+    const empty = await adapter.list(familyId, "transactions");
+    expect(empty.ok && empty.value.docs.length).toBe(0);
+  });
+
   it("un movimento inesistente mostra il suo stato", async () => {
     const { adapter } = await seeded();
     renderApp(adapter, `/movimenti/${newId()}`);

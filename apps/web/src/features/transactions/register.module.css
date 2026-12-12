@@ -37,6 +37,18 @@
   color: var(--color-text-secondary);
 }
 
+.bulk {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
 .error {
   color: var(--color-danger-text);
 }

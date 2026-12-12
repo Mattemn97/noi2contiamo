@@ -30,6 +30,7 @@ import {
   Amount,
   Button,
   Card,
+  Checkbox,
   ConfirmDialog,
   DataTable,
   DateRangePicker,
@@ -58,6 +59,7 @@ import { filterOf, parseRegister, serializeRegister, type RegisterState } from "
 import styles from "./register.module.css";
 import { splitText } from "../split/SplitEditor";
 import { useDeleteTransaction } from "./useDeleteTransaction";
+import { useBulkTransactions, type BulkPatch } from "./useBulkTransactions";
 
 /** Data di calendario `YYYY-MM-DD` come giorno locale (niente spostamenti di fuso). */
 export function calendarDate(date: string): Date {
@@ -214,6 +216,19 @@ export function TransactionsPage() {
   const members = useCollection(family.id, "members");
   const remove = useDeleteTransaction(family.id);
   const [toDelete, setToDelete] = useState<Transaction | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDelete, setBulkDelete] = useState(false);
+  const bulk = useBulkTransactions(family.id, () => {
+    setSelected(new Set());
+  });
+  const toggle = (id: string, on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
 
   const update = (patch: Partial<RegisterState>) => {
     // Ogni cambio di filtro riparte dalla prima pagina; cambiare pagina no.
@@ -231,10 +246,32 @@ export function TransactionsPage() {
   });
   const totals = totalsOf(filtered);
   const current = pageOf(filtered, state.page);
+  // Solo i selezionati ancora visibili con i filtri attuali.
+  const chosen = filtered.filter((tx) => selected.has(tx.id));
+  const pageIds = current.items.map((tx) => tx.id);
+  const pageSelected = pageIds.filter((id) => selected.has(id)).length;
 
   const columns = useMemo((): DataTableColumn<Transaction>[] => {
     const back = `${location.pathname}${location.search}`;
     return [
+      {
+        id: "select",
+        header: t("tx.bulk.col"),
+        sortable: false,
+        value: () => "",
+        cell: (tx) => (
+          <Checkbox
+            isSelected={selected.has(tx.id)}
+            onChange={(on) => {
+              toggle(tx.id, on);
+            }}
+          >
+            <span className="visually-hidden">
+              {t("tx.bulk.select", { name: tx.description || formatDate(calendarDate(tx.date)) })}
+            </span>
+          </Checkbox>
+        ),
+      },
       {
         id: "description",
         header: t("tx.col.description"),
@@ -330,7 +367,7 @@ export function TransactionsPage() {
         ),
       },
     ];
-  }, [names, navigate, location.pathname, location.search]);
+  }, [names, navigate, location.pathname, location.search, selected]);
 
   const add = (
     <>
@@ -381,6 +418,35 @@ export function TransactionsPage() {
   else
     body = (
       <div className={cx(styles.stack)}>
+        <BulkBar
+          pageAll={pageSelected > 0 && pageSelected === pageIds.length}
+          pageSome={pageSelected > 0 && pageSelected < pageIds.length}
+          onPageAll={(on) => {
+            setSelected((prev) => {
+              const next = new Set(prev);
+              for (const id of pageIds) {
+                if (on) next.add(id);
+                else next.delete(id);
+              }
+              return next;
+            });
+          }}
+          count={chosen.length}
+          busy={bulk.update.isPending || bulk.remove.isPending}
+          categories={sorted(
+            (categories.data ?? []).map((c) => ({ id: c.id, label: names.category.get(c.id) ?? c.name })),
+          )}
+          accounts={sorted((accounts.data ?? []).map((a) => ({ id: a.id, label: a.name })))}
+          onApply={(patch) => {
+            bulk.update.mutate({ txs: chosen, patch });
+          }}
+          onDelete={() => {
+            setBulkDelete(true);
+          }}
+          onClear={() => {
+            setSelected(new Set());
+          }}
+        />
         <DataTable
           caption={t("tx.list.caption")}
           hideCaption
@@ -501,12 +567,102 @@ export function TransactionsPage() {
           if (toDelete) remove.mutate(toDelete.id);
         }}
       />
+      <ConfirmDialog
+        title={t("tx.bulk.delete.title", { count: String(chosen.length) })}
+        message={t("tx.delete.body")}
+        isOpen={bulkDelete}
+        onOpenChange={setBulkDelete}
+        onConfirm={() => {
+          bulk.remove.mutate(chosen.map((tx) => tx.id));
+        }}
+      />
+      {bulk.update.isError || bulk.remove.isError ? (
+        <p role="alert" className={cx(styles.error)}>
+          {t("tx.bulk.error")}
+        </p>
+      ) : null}
       {remove.isError ? (
         <p role="alert" className={cx(styles.error)}>
           {t("tx.error.delete")}
         </p>
       ) : null}
     </>
+  );
+}
+
+const NO_CATEGORY = "__none__";
+
+interface BulkBarProps {
+  readonly pageAll: boolean;
+  readonly pageSome: boolean;
+  readonly onPageAll: (on: boolean) => void;
+  readonly count: number;
+  readonly busy: boolean;
+  readonly categories: Option[];
+  readonly accounts: Option[];
+  readonly onApply: (patch: BulkPatch) => void;
+  readonly onDelete: () => void;
+  readonly onClear: () => void;
+}
+
+/** Selezione della pagina e azioni sui movimenti scelti: categoria, conto, eliminazione. */
+function BulkBar(props: BulkBarProps) {
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const none = props.count === 0 || props.busy;
+  return (
+    <div className={cx(styles.bulk)}>
+      <Checkbox isSelected={props.pageAll} isIndeterminate={props.pageSome} onChange={props.onPageAll}>
+        {t("tx.bulk.page")}
+      </Checkbox>
+      {props.count > 0 ? (
+        <div role="group" aria-label={t("tx.bulk.group")} className={cx(styles.bulkActions)}>
+          <span aria-live="polite">{t("tx.bulk.count", { count: String(props.count) })}</span>
+          <Select
+            label={t("tx.col.category")}
+            options={[...props.categories, { id: NO_CATEGORY, label: t("tx.noCategory") }]}
+            value={categoryId}
+            onChange={(key) => {
+              setCategoryId(key === null ? null : String(key));
+            }}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            isDisabled={none || categoryId === null}
+            onPress={() => {
+              props.onApply({ categoryId: categoryId === NO_CATEGORY ? null : categoryId });
+            }}
+          >
+            {t("tx.bulk.applyCategory")}
+          </Button>
+          <Select
+            label={t("tx.col.account")}
+            options={props.accounts}
+            value={accountId}
+            onChange={(key) => {
+              setAccountId(key === null ? null : String(key));
+            }}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            isDisabled={none || accountId === null}
+            onPress={() => {
+              if (accountId !== null) props.onApply({ accountId });
+            }}
+          >
+            {t("tx.bulk.applyAccount")}
+          </Button>
+          <Button variant="danger" size="sm" isDisabled={none} onPress={props.onDelete}>
+            {t("tx.bulk.delete")}
+          </Button>
+          <Button variant="ghost" size="sm" onPress={props.onClear}>
+            {t("tx.bulk.clear")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
