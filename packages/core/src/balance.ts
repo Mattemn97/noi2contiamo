@@ -72,6 +72,95 @@ const SIGN: Readonly<Record<Field, 1 | -1>> = {
   transfersCents: 1,
 };
 
+/**
+ * Chi ha pagato (o incassato) davvero: il membro indicato, altrimenti il proprietario del conto, altrimenti
+ * la cassa comune (`null`). Senza il ripiego sul conto, un'entrata importata sul conto personale senza
+ * «pagato da» finiva alla cassa comune: metà dello stipendio diventava un debito dell'altro membro.
+ */
+export function effectivePayer(
+  tx: Pick<BalanceTx, "payerMemberId" | "accountId">,
+  accounts: readonly Pick<Account, "id" | "ownerMemberId">[],
+): MemberId | null {
+  return tx.payerMemberId ?? partyOf(tx.accountId, accounts);
+}
+
+const inRange = (tx: BalanceTx, ctx: BalanceContext) =>
+  tx.visibility !== "private" &&
+  (ctx.range?.from == null || tx.date >= ctx.range.from) &&
+  (ctx.range?.to == null || tx.date <= ctx.range.to);
+
+interface Contribution {
+  readonly field: Field;
+  /** Importi già con il segno del campo (un rimborso è negativo). */
+  readonly amounts: Readonly<Record<MemberId, number>>;
+}
+
+const scale = (amounts: Readonly<Record<MemberId, number>>, sign: 1 | -1): Record<MemberId, number> =>
+  Object.fromEntries(Object.entries(amounts).map(([id, v]) => [id, sign * v]));
+
+/** Le voci del saldo che un movimento muove (senza filtri di periodo né visibilità). */
+function txContributions(tx: BalanceTx, ctx: Pick<BalanceContext, "accounts" | "family">): Contribution[] {
+  /** Importo di una parte: a un membro, oppure diviso tra i membri se è la cassa comune. */
+  const ofParty = (party: MemberId | null, amount: number): Record<MemberId, number> =>
+    party === null ? allocateShares(amount, ctx.family.defaultSplit.shares) : { [party]: amount };
+  if (tx.type === "transfer") {
+    const giver = tx.settlement ? tx.settlement.fromMemberId : partyOf(tx.accountId, ctx.accounts);
+    const taker = tx.settlement ? tx.settlement.toMemberId : partyOf(tx.toAccountId, ctx.accounts);
+    if (giver !== null && giver === taker) return [];
+    return [
+      { field: "transfersCents", amounts: ofParty(giver, tx.amountCents) },
+      { field: "transfersCents", amounts: scale(ofParty(taker, tx.amountCents), -1) },
+    ];
+  }
+  if (!tx.split) return [];
+  const sign = tx.isRefund ? -1 : 1;
+  const shares = scale(memberAmounts(tx.amountCents, tx.split), sign);
+  const payer = scale(ofParty(effectivePayer(tx, ctx.accounts), tx.amountCents), sign);
+  return tx.type === "expense"
+    ? [
+        { field: "paidCents", amounts: payer },
+        { field: "expenseShareCents", amounts: shares },
+      ]
+    : [
+        { field: "receivedCents", amounts: payer },
+        { field: "incomeShareCents", amounts: shares },
+      ];
+}
+
+/** Quanto un movimento sposta il saldo di ogni membro (positivo = gli altri gli devono di più). */
+export function txBalanceEffect(
+  tx: BalanceTx,
+  ctx: Pick<BalanceContext, "accounts" | "family">,
+): Record<MemberId, number> {
+  const out: Record<MemberId, number> = {};
+  for (const part of txContributions(tx, ctx))
+    for (const [id, v] of Object.entries(part.amounts)) out[id] = (out[id] ?? 0) + SIGN[part.field] * v;
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== 0));
+}
+
+export interface BalanceItem<T extends BalanceTx> {
+  readonly tx: T;
+  readonly effect: Readonly<Record<MemberId, number>>;
+}
+
+/**
+ * I movimenti che spostano il saldo, con l'effetto su ognuno, dal più pesante (in valore assoluto
+ * per `memberId`). La somma degli effetti di un membro è il suo saldo.
+ */
+export function balanceItems<T extends BalanceTx>(
+  txs: readonly T[],
+  ctx: BalanceContext,
+  memberId: MemberId,
+): BalanceItem<T>[] {
+  return txs
+    .flatMap((tx) => {
+      if (!inRange(tx, ctx)) return [];
+      const effect = txBalanceEffect(tx, ctx);
+      return (effect[memberId] ?? 0) !== 0 ? [{ tx, effect }] : [];
+    })
+    .sort((a, b) => Math.abs(b.effect[memberId] ?? 0) - Math.abs(a.effect[memberId] ?? 0));
+}
+
 export function memberBalances(txs: readonly BalanceTx[], ctx: BalanceContext): Balances {
   const acc = new Map<MemberId, Record<Field, number>>();
   const order: MemberId[] = [...(ctx.memberIds ?? [])];
@@ -94,35 +183,9 @@ export function memberBalances(txs: readonly BalanceTx[], ctx: BalanceContext): 
   const credit = (field: Field, amounts: Readonly<Record<MemberId, number>>, sign: 1 | -1) => {
     for (const [id, value] of Object.entries(amounts)) row(id)[field] += sign * value;
   };
-  /** Importo di una parte: a un membro, oppure diviso tra i membri se è la cassa comune. */
-  const ofParty = (party: MemberId | null, amount: number): Record<MemberId, number> =>
-    party === null ? allocateShares(amount, ctx.family.defaultSplit.shares) : { [party]: amount };
-
-  const from = ctx.range?.from ?? null;
-  const to = ctx.range?.to ?? null;
   for (const tx of txs) {
-    if (tx.visibility === "private") continue;
-    if (from !== null && tx.date < from) continue;
-    if (to !== null && tx.date > to) continue;
-    const sign = tx.isRefund ? -1 : 1;
-    if (tx.type === "transfer") {
-      const giver = tx.settlement ? tx.settlement.fromMemberId : partyOf(tx.accountId, ctx.accounts);
-      const taker = tx.settlement ? tx.settlement.toMemberId : partyOf(tx.toAccountId, ctx.accounts);
-      if (giver !== null && giver === taker) continue;
-      credit("transfersCents", ofParty(giver, tx.amountCents), 1);
-      credit("transfersCents", ofParty(taker, tx.amountCents), -1);
-      continue;
-    }
-    if (!tx.split) continue;
-    const shares = memberAmounts(tx.amountCents, tx.split);
-    const payer = ofParty(tx.payerMemberId, tx.amountCents);
-    if (tx.type === "expense") {
-      credit("paidCents", payer, sign);
-      credit("expenseShareCents", shares, sign);
-    } else {
-      credit("receivedCents", payer, sign);
-      credit("incomeShareCents", shares, sign);
-    }
+    if (!inRange(tx, ctx)) continue;
+    for (const part of txContributions(tx, ctx)) credit(part.field, part.amounts, 1);
   }
   const rows = order.map((memberId): BalanceRow => {
     const r = row(memberId);

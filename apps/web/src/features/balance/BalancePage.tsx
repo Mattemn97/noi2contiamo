@@ -45,6 +45,8 @@ import { cx } from "../../ui/cx";
 import { useFamily } from "../guards";
 import styles from "../layout.module.css";
 import local from "./balance.module.css";
+import { BalanceBreakdown } from "./BalanceBreakdown";
+import { ReapplyButton } from "../split/ReapplyButton";
 
 const asDate = (iso: string) => parseDate(iso).toDate(getLocalTimeZone());
 
@@ -68,6 +70,8 @@ export function BalancePage() {
   const [to, setTo] = useState<CalendarDate>(() => today(getLocalTimeZone()));
   const [from, setFrom] = useState<CalendarDate | null>(null);
   const [settling, setSettling] = useState<SettlementPayment | null>(null);
+  const client = useQueryClient();
+  const toast = useToast();
 
   if (transactions.isPending || accounts.isPending || members.isPending) return <Skeleton lines={6} />;
   if (transactions.isError || accounts.isError || members.isError)
@@ -79,18 +83,38 @@ export function BalancePage() {
 
   const nameOf = (id: string) => members.data.find((m) => m.id === id)?.displayName ?? id;
   const activeIds = members.data.filter((m) => m.leftAtMs === null).map((m) => m.id);
-  const balances = memberBalances(transactions.data, {
+  const ctx = {
     accounts: accounts.data,
     family,
     memberIds: activeIds,
     range: { from: from?.toString() ?? null, to: to.toString() },
-  });
+  };
+  const balances = memberBalances(transactions.data, ctx);
+  const accountName = (id: string) => accounts.data.find((a) => a.id === id)?.name ?? id;
   const plan = settlementPlan(Object.fromEntries(balances.rows.map((r) => [r.memberId, r.netCents])));
   const pairs = findTransferPairs(transactions.data, { accounts: accounts.data });
 
   return (
     <>
-      <PageHeader title={t("balance.title")} subtitle={family.name} />
+      <PageHeader
+        title={t("balance.title")}
+        subtitle={family.name}
+        actions={
+          <div className={cx(styles.actions)}>
+            <Button
+              variant="secondary"
+              isPending={transactions.isFetching}
+              onPress={() => {
+                void client.invalidateQueries({ queryKey: keys.family(family.id) });
+                toast.show({ message: t("balance.recalculated") });
+              }}
+            >
+              {t("balance.recalculate")}
+            </Button>
+            <ReapplyButton familyId={family.id} />
+          </div>
+        }
+      />
       <div className={cx(styles.stack)}>
         <Card>
           <div className={cx(local.dates)}>
@@ -139,9 +163,23 @@ export function BalancePage() {
             <p className={cx(styles.muted)}>{t("balance.netHelp")}</p>
           </div>
         </Card>
-        {pairs.length > 0 ? (
-          <PairsCard pairs={pairs} accountName={(id) => accounts.data.find((a) => a.id === id)?.name ?? id} />
-        ) : null}
+        <Card title={t("balance.breakdown")} as="section">
+          <div className={cx(local.list)}>
+            {balances.rows.map((r) => (
+              <BalanceBreakdown
+                key={r.memberId}
+                memberId={r.memberId}
+                netCents={r.netCents}
+                name={nameOf(r.memberId)}
+                transactions={transactions.data}
+                ctx={ctx}
+                accountName={accountName}
+                memberName={nameOf}
+              />
+            ))}
+          </div>
+        </Card>
+        {pairs.length > 0 ? <PairsCard pairs={pairs} accountName={accountName} /> : null}
       </div>
       {settling ? (
         <SettleDialog

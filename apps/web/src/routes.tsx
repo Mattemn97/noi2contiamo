@@ -1,5 +1,6 @@
 // Le route della SPA (react-router in modalità data router, senza framework mode: spec 0001).
 import { Navigate, type RouteObject } from "react-router";
+import { ErrorState } from "./ui";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { AuthPage } from "./features/auth/AuthPage";
 import { BalancePage } from "./features/balance/BalancePage";
@@ -23,11 +24,23 @@ import { SettingsPage, NotFoundPage } from "./features/more/pages";
 import { EditTransactionPage, NewTransactionPage } from "./features/transactions/NewTransactionPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
 
+/** Al posto di una pagina nera quando qualcosa si rompe durante il disegno: si può ricaricare. */
+function RouteError() {
+  return (
+    <ErrorState
+      onRetry={() => {
+        window.location.reload();
+      }}
+    />
+  );
+}
+
 export const routes: RouteObject[] = [
-  { path: "/accedi", element: <AuthPage mode="login" /> },
-  { path: "/registrati", element: <AuthPage mode="register" /> },
+  { path: "/accedi", element: <AuthPage mode="login" />, errorElement: <RouteError /> },
+  { path: "/registrati", element: <AuthPage mode="register" />, errorElement: <RouteError /> },
   {
     element: <RequireSession />,
+    errorElement: <RouteError />,
     children: [
       { path: "/benvenuto", element: <CreateFamilyPage /> },
       { path: "/invito/:code", element: <JoinPage /> },

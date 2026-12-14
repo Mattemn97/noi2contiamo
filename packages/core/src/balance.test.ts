@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accountSchema,
   findTransferPairs,
+  balanceItems,
   memberBalances,
   mergeTransferPair,
   settlementAccount,
@@ -386,5 +387,33 @@ describe("findTransferPairs e mergeTransferPair (AC-9)", () => {
       { accounts, maxDays: 7 },
     );
     expect(pairs).toHaveLength(1);
+  });
+});
+
+describe("balanceItems: da cosa è fatto il saldo", () => {
+  const txs = [
+    tx({}),
+    tx({ amountCents: 2500, isRefund: true }),
+    tx({ type: "income", payerMemberId: B, accountId: CONTO_B, amountCents: 30000 }),
+    transfer(CONTO_A, COMUNE, 40000),
+    tx({ payerMemberId: null, accountId: COMUNE, amountCents: 7001 }),
+    tx({ visibility: "private", amountCents: 99999 }),
+    transfer(CONTO_A, PRIVATO_A, 5000),
+  ];
+
+  it("la somma degli effetti di ogni membro è il suo saldo, dal movimento più pesante", () => {
+    const totals = nets(txs);
+    for (const id of [A, B]) {
+      const items = balanceItems(txs, ctx, id);
+      expect(items.reduce((sum, i) => sum + (i.effect[id] ?? 0), 0)).toBe(totals[id]);
+      const sizes = items.map((i) => Math.abs(i.effect[id] ?? 0));
+      expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+    }
+  });
+
+  it("esclude privati e giroconti tra conti dello stesso membro", () => {
+    const items = balanceItems(txs, ctx, A);
+    expect(items.some((i) => i.tx.visibility === "private")).toBe(false);
+    expect(items.some((i) => i.tx.toAccountId === PRIVATO_A)).toBe(false);
   });
 });

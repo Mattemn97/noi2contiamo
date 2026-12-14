@@ -64,11 +64,55 @@ window.addEventListener("unhandledrejection", (event) => {
   logError("window.unhandledrejection", event.reason);
 });
 
-void loadAdapter().then((adapter) => {
-  logInfo("app.start", {
-    backend: import.meta.env.VITE_BACKEND,
-    version: import.meta.env.VITE_APP_VERSION ?? "dev",
-    path: window.location.pathname,
-  });
-  render(withLogging(adapter), root);
+// Dopo un deploy una scheda aperta da tempo può chiedere file che non esistono più: si ricarica una volta
+// (al massimo ogni 30 secondi, per non entrare in un giro infinito) invece di restare su una pagina nera.
+const RELOAD_KEY = "n2c.reloadedAt";
+function reloadOnce(reason: string): boolean {
+  const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? "0");
+  if (Date.now() - last < 30_000) return false;
+  sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  logError("app.reload", reason);
+  window.location.reload();
+  return true;
+}
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadOnce("preloadError")) event.preventDefault();
 });
+
+/** Messaggio di ripiego senza React: compare se l'app non riesce a partire. */
+function showStartupError(): void {
+  if (!root) return;
+  if (root.childElementCount > 0) return;
+  const box = document.createElement("div");
+  box.setAttribute("role", "alert");
+  box.style.cssText =
+    "max-width:28rem;margin:20vh auto;padding:1.5rem;font:16px system-ui,sans-serif;color:var(--color-text);text-align:center";
+  const text = document.createElement("p");
+  text.textContent = "L'app non è partita. Di solito basta ricaricare la pagina.";
+  const button = document.createElement("button");
+  button.textContent = "Ricarica";
+  button.style.cssText = "padding:.5rem 1.25rem;font:inherit;cursor:pointer";
+  button.addEventListener("click", () => {
+    window.location.reload();
+  });
+  box.append(text, button);
+  root.append(box);
+}
+
+// Se dopo 20 secondi non c'è ancora niente sullo schermo, almeno un pulsante per ricaricare.
+window.setTimeout(showStartupError, 20_000);
+
+void loadAdapter()
+  .catch((error: unknown) => {
+    logError("app.adapter", error);
+    if (!reloadOnce("adapter")) showStartupError();
+    return new Promise<never>(() => undefined);
+  })
+  .then((adapter) => {
+    logInfo("app.start", {
+      backend: import.meta.env.VITE_BACKEND,
+      version: import.meta.env.VITE_APP_VERSION ?? "dev",
+      path: window.location.pathname,
+    });
+    render(withLogging(adapter), root);
+  });
