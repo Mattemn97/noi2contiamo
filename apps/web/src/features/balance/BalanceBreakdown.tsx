@@ -79,7 +79,7 @@ export function BalanceBreakdown({
     tx.split
       ? Object.entries(tx.split.shares)
           .map(([id, bp]) => `${memberName(id)} ${String(Math.round(bp / 100))}%`)
-          .join(" · ")
+          .join(" · ") + ` (${t(`split.source.${tx.split.source}` as MessageKey)})`
       : "";
   const payer = (tx: Transaction) => {
     const id = effectivePayer(tx, ctx.accounts);
