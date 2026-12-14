@@ -44,7 +44,7 @@ UserId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 class Strict(BaseModel):
     """Campi sconosciuti rifiutati (AC-1)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
 
 class SplitSpec(Strict):
@@ -204,6 +204,63 @@ class RuleDescription(Strict):
     value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+Negation = Literal[True] | None
+
+
+class CondType(Strict):
+    field: Literal["type"]
+    value: Literal["expense", "income"]
+    not_: Negation = Field(default=None, alias="not")
+
+
+class CondRef(Strict):
+    field: Literal["account", "payee", "member"]
+    value: Id
+    not_: Negation = Field(default=None, alias="not")
+
+
+class CondDescription(Strict):
+    field: Literal["description"]
+    op: Literal["contains", "startsWith", "equals", "pattern"]
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    not_: Negation = Field(default=None, alias="not")
+
+
+class CondAmount(Strict):
+    field: Literal["amount"]
+    op: Literal["gte", "lte"]
+    value: PositiveCents
+    not_: Negation = Field(default=None, alias="not")
+
+
+RuleCond = Annotated[CondType | CondRef | CondDescription | CondAmount, Field(discriminator="field")]
+
+
+class RuleGroup(Strict):
+    """Espressione E / O / NON delle condizioni, come `ruleGroupSchema` di core."""
+
+    op: Literal["and", "or"]
+    not_: Negation = Field(default=None, alias="not")
+    items: Annotated[list["RuleCond | RuleGroup"], Field(max_length=200)]
+
+    def conditions(self) -> list[CondType | CondRef | CondDescription | CondAmount]:
+        out: list[CondType | CondRef | CondDescription | CondAmount] = []
+        for n in self.items:
+            out += n.conditions() if isinstance(n, RuleGroup) else [n]
+        return out
+
+    def depth(self) -> int:
+        return 1 + max([n.depth() for n in self.items if isinstance(n, RuleGroup)], default=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> "RuleGroup":
+        if self.depth() > 6:
+            raise ValueError("troppi gruppi annidati")
+        if len(self.conditions()) > 200:
+            raise ValueError("troppe condizioni")
+        return self
+
+
 class RuleConditions(Strict):
     """Come `ruleConditionsSchema` di core (spec 0007): i nomi restano in camelCase nel JSON."""
 
@@ -215,11 +272,15 @@ class RuleConditions(Strict):
     description: RuleDescription | None = None
     amountMinCents: PositiveCents | None = None
     amountMaxCents: PositiveCents | None = None
+    expr: RuleGroup | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "RuleConditions":
-        fields = self.model_dump(exclude_none=True, exclude={"match"})
-        if not fields:
+        fields = self.model_dump(exclude_none=True, exclude={"match", "expr"})
+        if self.expr is not None:
+            if not self.expr.conditions():
+                raise ValueError("serve almeno una condizione")
+        elif not fields:
             raise ValueError("serve almeno una condizione")
         low, high = self.amountMinCents, self.amountMaxCents
         if low is not None and high is not None and low > high:

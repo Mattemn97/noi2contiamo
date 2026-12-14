@@ -333,7 +333,7 @@ function ColumnsStep({
   const headers = Array.from({ length: width }, (_, i) => header[i]?.trim() ?? "");
   const label = (i: number) => headers[i] || t("import.column", { n: String(i + 1) });
   const columnOptions: Option[] = headers.map((_, i) => ({ id: String(i), label: label(i) }));
-  const optional: Option[] = [{ id: "none", label: t("import.none") }, ...columnOptions];
+  const optional: Option[] = [{ id: "none", label: t("import.none"), pinned: true }, ...columnOptions];
   const set = (patch: Partial<ImportSettings>) => {
     onChange({ ...settings, ...patch });
   };
@@ -365,6 +365,7 @@ function ColumnsStep({
         <div className={cx(local.grid)}>
           <Select
             label={t("import.encoding")}
+            sort={false}
             options={[
               { id: "utf-8", label: "UTF-8" },
               { id: "windows-1252", label: "Windows-1252" },
@@ -377,6 +378,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.delimiter")}
+            sort={false}
             options={[
               { id: ";", label: t("import.delimiter.semicolon") },
               { id: ",", label: t("import.delimiter.comma") },
@@ -409,6 +411,7 @@ function ColumnsStep({
         <div className={cx(local.grid)}>
           <Select
             label={t("import.col.date")}
+            sort={false}
             options={columnOptions}
             value={pickKey(columns.date)}
             onChange={(key) => {
@@ -417,6 +420,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.dateFormat")}
+            sort={false}
             options={DATE_FORMATS.map((f) => ({ id: f, label: f.replace(/y/g, "a").replace(/d/g, "g") }))}
             value={settings.dateFormat}
             onChange={(key) => {
@@ -425,6 +429,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.col.description")}
+            sort={false}
             options={columnOptions}
             value={description[0] === null || description[0] === undefined ? null : String(description[0])}
             onChange={(key) => {
@@ -434,6 +439,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.col.description2")}
+            sort={false}
             options={optional}
             value={description[1] === null || description[1] === undefined ? "none" : String(description[1])}
             onChange={(key) => {
@@ -448,6 +454,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.col.payee")}
+            sort={false}
             options={optional}
             value={pickKey(columns.payee)}
             onChange={(key) => {
@@ -458,6 +465,7 @@ function ColumnsStep({
         <div className={cx(local.grid)}>
           <Select
             label={t("import.sign")}
+            sort={false}
             options={(
               ["negativeIsExpense", "positiveIsExpense", "debitCreditColumns", "typeColumn"] as const
             ).map((m) => ({
@@ -473,6 +481,7 @@ function ColumnsStep({
             <>
               <Select
                 label={t("import.col.debit")}
+                sort={false}
                 options={columnOptions}
                 value={pickKey(columns.debit)}
                 onChange={(key) => {
@@ -481,6 +490,7 @@ function ColumnsStep({
               />
               <Select
                 label={t("import.col.credit")}
+                sort={false}
                 options={columnOptions}
                 value={pickKey(columns.credit)}
                 onChange={(key) => {
@@ -491,6 +501,7 @@ function ColumnsStep({
           ) : (
             <Select
               label={t("import.col.amount")}
+              sort={false}
               options={columnOptions}
               value={pickKey(columns.amount)}
               onChange={(key) => {
@@ -502,6 +513,7 @@ function ColumnsStep({
             <>
               <Select
                 label={t("import.col.type")}
+                sort={false}
                 options={columnOptions}
                 value={pickKey(columns.type)}
                 onChange={(key) => {
@@ -528,6 +540,7 @@ function ColumnsStep({
           ) : null}
           <Select
             label={t("import.decimal")}
+            sort={false}
             options={[
               { id: ",", label: t("import.decimal.comma") },
               { id: ".", label: t("import.decimal.dot") },
@@ -539,6 +552,7 @@ function ColumnsStep({
           />
           <Select
             label={t("import.thousands")}
+            sort={false}
             options={[
               { id: ".", label: t("import.thousands.dot") },
               { id: ",", label: t("import.thousands.comma") },

@@ -393,6 +393,7 @@ export function DashboardPage({ initialView }: DashboardPageProps) {
           <div className={cx(styles.stack)}>
             <Select
               label={t("dash.compareWith")}
+              sort={false}
               options={[
                 { id: "previous", label: t("dash.mode.previous") },
                 ...(g === "year" ? [] : [{ id: "lastYear", label: t("dash.mode.lastYear") }]),

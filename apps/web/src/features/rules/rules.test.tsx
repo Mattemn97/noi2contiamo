@@ -178,7 +178,15 @@ describe("regola da un movimento con anteprima (AC-11, AC-12, AC-13)", () => {
       expect(rule).toMatchObject({
         name: "Esselunga",
         order: 0,
-        conditions: { types: ["expense"], description: { op: "contains", value: "esselunga" } },
+        conditions: {
+          expr: {
+            op: "and",
+            items: [
+              { field: "type", value: "expense" },
+              { field: "description", op: "contains", value: "esselunga" },
+            ],
+          },
+        },
         actions: { categoryId: s.spesa, payeeId: payees[0]!.id },
       });
     });
@@ -226,8 +234,14 @@ describe("funzioni del modulo", () => {
     const form = {
       ...emptyForm([A]),
       name: " Bar ",
-      descOp: "pattern" as const,
-      descValue: "bar *",
+      expr: {
+        op: "and" as const,
+        items: [
+          { field: "type" as const, value: "expense" as const },
+          { field: "description" as const, op: "pattern" as const, value: "bar *" },
+          { field: "amount" as const, op: "gte" as const, value: null },
+        ],
+      },
       categoryId: C,
       payeeText: "Bar Sport",
       splitOn: true,
@@ -249,8 +263,13 @@ describe("funzioni del modulo", () => {
     expect(createPayee).toBeNull();
     expect(rule.conditions).toEqual({
       match: "all",
-      types: ["expense"],
-      description: { op: "pattern", value: "bar *" },
+      expr: {
+        op: "and",
+        items: [
+          { field: "type", value: "expense" },
+          { field: "description", op: "pattern", value: "bar *" },
+        ],
+      },
     });
     expect(rule.actions).toEqual({
       categoryId: C,
@@ -259,7 +278,8 @@ describe("funzioni del modulo", () => {
     });
     expect(rule.name).toBe("Bar");
     const back = formOf(rule, payees, [A]);
-    expect(back).toMatchObject({ descOp: "pattern", payeeText: "Bar Sport", splitOn: true, categoryId: C });
+    expect(back.expr.items[1]).toEqual({ field: "description", op: "pattern", value: "bar *" });
+    expect(back).toMatchObject({ payeeText: "Bar Sport", splitOn: true, categoryId: C });
     const transfer = ruleOf({ ...form, transferAccountId: P }, { id: newId(), order: 0 }, payees, newId);
     expect(transfer.rule.actions).toEqual({ payeeId: P, transferAccountId: P });
   });

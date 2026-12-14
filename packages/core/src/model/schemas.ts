@@ -1,5 +1,6 @@
 // Schemi zod di tutte le collezioni (spec 0002). Stessa forma JSON in Firestore e nel server.
 import { z } from "zod";
+import { exprIsEmpty, ruleGroupSchema } from "../rules/expr";
 import { isIsoDate, isUuidV7 } from "../ids";
 import { normalize } from "../normalize";
 import { FULL_BP } from "../split";
@@ -233,9 +234,14 @@ export const ruleConditionsSchema = z
     description: ruleDescriptionSchema.optional(),
     amountMinCents: positiveCentsSchema.optional(),
     amountMaxCents: positiveCentsSchema.optional(),
+    /** Espressione AND / OR / NOT: se c'è, vale lei e i campi qui sopra non si usano. */
+    expr: ruleGroupSchema.optional(),
   })
   .refine(
-    (c) => Object.entries(c).some(([key, v]) => key !== "match" && v !== undefined),
+    (c) =>
+      c.expr !== undefined
+        ? !exprIsEmpty(c.expr)
+        : Object.entries(c).some(([key, v]) => key !== "match" && v !== undefined),
     "serve almeno una condizione",
   )
   .refine(

@@ -1,6 +1,7 @@
 // Condizioni delle regole automatiche (spec 0007, AC-1..AC-3): funzioni pure, nessuna regex dal testo utente.
 import type { Rule, Transaction } from "../model/schemas";
 import { normalize } from "../normalize";
+import { evaluateExpr, type RuleCond } from "./expr";
 
 /** I valori del movimento su cui si valutano le condizioni (prima di qualunque azione). */
 export type RuleSubject = Pick<Transaction, "type" | "amountCents" | "accountId"> & {
@@ -78,8 +79,27 @@ function conditionResults(c: RuleConditions, tx: RuleSubject): boolean[] {
   return results;
 }
 
-/** Vero se le condizioni (tutte o almeno una, secondo `match`) valgono per il movimento. */
+/** Una singola condizione dell'espressione, senza il suo NOT. */
+export function condMatches(c: RuleCond, tx: RuleSubject): boolean {
+  switch (c.field) {
+    case "type":
+      return tx.type === c.value;
+    case "account":
+      return tx.accountId === c.value || tx.toAccountId === c.value;
+    case "payee":
+      return tx.payeeId === c.value;
+    case "member":
+      return tx.payerMemberId === c.value;
+    case "description":
+      return descriptionMatches(tx.description ?? "", c);
+    case "amount":
+      return c.op === "gte" ? tx.amountCents >= c.value : tx.amountCents <= c.value;
+  }
+}
+
+/** Vero se le condizioni valgono per il movimento: l'espressione AND/OR se c'è, altrimenti il formato a elenchi. */
 export function conditionsMatch(conditions: RuleConditions, tx: RuleSubject): boolean {
+  if (conditions.expr) return evaluateExpr(conditions.expr, (c) => condMatches(c, tx));
   const results = conditionResults(conditions, tx);
   if (results.length === 0) return false;
   return conditions.match === "any" ? results.some(Boolean) : results.every(Boolean);

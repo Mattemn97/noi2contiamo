@@ -1,25 +1,115 @@
 // Dal modulo della regola al documento e ritorno, più il riassunto in italiano (spec 0007, AC-11, AC-14).
 import { formatBasisPoints, formatCents } from "../../ui/format";
-import type { BasisPoints, Cents, Payee, Rule, WriteDocOf } from "@noi2contiamo/core";
+import {
+  exprFromFlat,
+  isGroup,
+  type BasisPoints,
+  type Cents,
+  type Payee,
+  type Rule,
+  type RuleCond,
+  type RuleGroup,
+  type RuleNode,
+  type WriteDocOf,
+} from "@noi2contiamo/core";
 import { t, type MessageKey } from "../../i18n/it";
 import type { SplitDraft } from "../transactions/newTransaction";
 import { resolvePayee } from "../transactions/newTransaction";
 
-export type DescOp = "none" | "contains" | "startsWith" | "equals" | "pattern";
+export type DescOp = "contains" | "startsWith" | "equals" | "pattern";
 export type EntryKind = "expense" | "income";
+export type CondField = RuleCond["field"];
+
+/** Condizione in modifica: il valore può mancare ancora ("" o null). */
+export type DraftCond =
+  | { readonly field: "type"; readonly value: EntryKind; readonly not?: true | undefined }
+  | {
+      readonly field: "account" | "payee" | "member";
+      readonly value: string;
+      readonly not?: true | undefined;
+    }
+  | {
+      readonly field: "description";
+      readonly op: DescOp;
+      readonly value: string;
+      readonly not?: true | undefined;
+    }
+  | {
+      readonly field: "amount";
+      readonly op: "gte" | "lte";
+      readonly value: Cents | null;
+      readonly not?: true | undefined;
+    };
+export interface DraftGroup {
+  readonly op: "and" | "or";
+  readonly not?: true | undefined;
+  readonly items: readonly DraftNode[];
+}
+export type DraftNode = DraftCond | DraftGroup;
+export const isDraftGroup = (n: DraftNode): n is DraftGroup => "items" in n;
+
+/** Una condizione nuova per il campo scelto, col valore ancora da scegliere. */
+export function newCond(field: CondField): DraftCond {
+  switch (field) {
+    case "type":
+      return { field, value: "expense" };
+    case "description":
+      return { field, op: "contains", value: "" };
+    case "amount":
+      return { field, op: "gte", value: null };
+    default:
+      return { field, value: "" };
+  }
+}
+
+const notOf = (n: { readonly not?: true | undefined }) => (n.not === true ? { not: true as const } : {});
+
+/** Dall'espressione salvata a quella in modifica. */
+export function draftOf(g: RuleGroup): DraftGroup {
+  return {
+    op: g.op,
+    ...notOf(g),
+    items: g.items.map((n: RuleNode): DraftNode =>
+      isGroup(n) ? draftOf(n) : n.field === "amount" ? { ...n, value: n.value as Cents } : n,
+    ),
+  };
+}
+
+/** Il testo della prima condizione sulla descrizione (per suggerire il destinatario). */
+export function firstDescription(g: DraftGroup): string | null {
+  for (const n of g.items) {
+    const found = isDraftGroup(n)
+      ? firstDescription(n)
+      : n.field === "description" && n.not !== true && n.value.trim() !== ""
+        ? n.value
+        : null;
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/** Dall'espressione in modifica a quella da salvare: condizioni incomplete e gruppi vuoti tolti. */
+export function exprOf(g: DraftGroup): RuleGroup {
+  const items = g.items.flatMap((n): RuleNode[] => {
+    if (isDraftGroup(n)) {
+      const sub = exprOf(n);
+      return sub.items.length > 0 ? [sub] : [];
+    }
+    if (n.field === "amount") return n.value !== null && n.value > 0 ? [{ ...n, value: n.value }] : [];
+    if (n.field === "description") {
+      const value = n.value.trim();
+      return value !== "" ? [{ ...n, value }] : [];
+    }
+    return n.value !== "" ? [n] : [];
+  });
+  return { op: g.op, ...notOf(g), items };
+}
 
 export interface RuleFormState {
   readonly name: string;
   readonly enabled: boolean;
-  readonly match: "all" | "any";
-  readonly types: readonly EntryKind[];
-  readonly accountIds: readonly string[];
-  readonly memberIds: readonly string[];
-  readonly payeeIds: readonly string[];
-  readonly descOp: DescOp;
-  readonly descValue: string;
-  readonly amountMin: Cents | null;
-  readonly amountMax: Cents | null;
+  /** Le condizioni come espressione AND / OR / NOT; le condizioni incomplete non si salvano. */
+  readonly expr: DraftGroup;
   readonly categoryId: string | null;
   readonly payeeText: string;
   readonly splitOn: boolean;
@@ -34,15 +124,7 @@ export function emptyForm(memberIds: readonly string[]): RuleFormState {
   return {
     name: "",
     enabled: true,
-    match: "all",
-    types: ["expense"],
-    accountIds: [],
-    memberIds: [],
-    payeeIds: [],
-    descOp: "contains",
-    descValue: "",
-    amountMin: null,
-    amountMax: null,
+    expr: { op: "and", items: [newCond("type"), newCond("description")] },
     categoryId: null,
     payeeText: "",
     splitOn: false,
@@ -66,15 +148,7 @@ export function formOf(
     ...base,
     name: rule.name,
     enabled: rule.enabled ?? true,
-    match: c.match ?? "all",
-    types: (c.types ?? []).filter((x): x is EntryKind => x !== "transfer"),
-    accountIds: c.accountIds ?? [],
-    memberIds: c.memberIds ?? [],
-    payeeIds: c.payeeIds ?? [],
-    descOp: c.description?.op ?? "none",
-    descValue: c.description?.value ?? "",
-    amountMin: (c.amountMinCents ?? null) as Cents | null,
-    amountMax: (c.amountMaxCents ?? null) as Cents | null,
+    expr: draftOf(c.expr ?? exprFromFlat(c)),
     categoryId: a.categoryId ?? null,
     payeeText: payees.find((p) => p.id === a.payeeId)?.name ?? newPayeeName ?? "",
     splitOn: a.split !== undefined,
@@ -83,8 +157,6 @@ export function formOf(
     recurring: a.recurring === true,
   };
 }
-
-const nonEmpty = <T>(list: readonly T[]) => (list.length > 0 ? [...list] : undefined);
 
 /** Il documento della regola dallo stato del modulo; il destinatario nuovo si crea nello stesso commit. */
 export function ruleOf(
@@ -102,19 +174,7 @@ export function ruleOf(
     order: base.order,
     name: form.name.trim(),
     enabled: form.enabled,
-    conditions: {
-      match: form.match,
-      types: nonEmpty(form.types),
-      accountIds: nonEmpty(form.accountIds),
-      memberIds: nonEmpty(form.memberIds),
-      payeeIds: nonEmpty(form.payeeIds),
-      description:
-        form.descOp !== "none" && form.descValue.trim() !== ""
-          ? { op: form.descOp, value: form.descValue.trim() }
-          : undefined,
-      amountMinCents: form.amountMin ?? undefined,
-      amountMaxCents: form.amountMax ?? undefined,
-    },
+    conditions: { match: "all", expr: exprOf(form.expr) },
     actions: {
       categoryId: form.transferAccountId ? undefined : (form.categoryId ?? undefined),
       payeeId: payee.payeeId ?? undefined,
@@ -140,7 +200,7 @@ export interface Names {
   readonly member: (id: string) => string | null;
 }
 
-const OP_KEYS: Readonly<Record<Exclude<DescOp, "none">, MessageKey>> = {
+const OP_KEYS: Readonly<Record<DescOp, MessageKey>> = {
   contains: "rules.descOp.contains",
   startsWith: "rules.descOp.startsWith",
   equals: "rules.descOp.equals",
@@ -190,5 +250,36 @@ export function describeRule(rule: Pick<Rule, "conditions" | "actions">, names: 
     acts.push(t("rules.sum.transfer", { value: names.account(a.transferAccountId) ?? missing }));
   if (a.recurring) acts.push(t("rules.sum.recurring"));
   const joiner = c.match === "any" ? t("rules.sum.or") : t("rules.sum.and");
-  return `${t("rules.sum.if")} ${conds.join(joiner)} → ${acts.join(", ")}`;
+  const when = c.expr ? describeExpr(c.expr, names, true) : conds.join(joiner);
+  return `${t("rules.sum.if")} ${when} → ${acts.join(", ")}`;
+}
+
+/** «tipo spesa e (conto A oppure conto B) e non descrizione contiene «x»». */
+export function describeExpr(g: RuleGroup, names: Names, root = false): string {
+  const missing = t("rules.sum.missing");
+  const cond = (c: RuleCond): string => {
+    switch (c.field) {
+      case "type":
+        return t("rules.sum.type", { value: t(TYPE_KEYS[c.value]).toLowerCase() });
+      case "account":
+        return t("rules.sum.account", { value: names.account(c.value) ?? missing });
+      case "payee":
+        return t("rules.sum.payee", { value: names.payee(c.value) ?? missing });
+      case "member":
+        return t("rules.sum.member", { value: names.member(c.value) ?? missing });
+      case "description":
+        return t("rules.sum.desc", { op: t(OP_KEYS[c.op]), value: c.value });
+      case "amount":
+        return c.op === "gte"
+          ? t("rules.sum.amountMin", { min: formatCents(c.value as Cents) })
+          : t("rules.sum.amountMax", { max: formatCents(c.value as Cents) });
+    }
+  };
+  const parts = g.items.map((n) => {
+    if (isGroup(n)) return describeExpr(n, names);
+    return n.not === true ? `${t("rules.sum.not")} ${cond(n)}` : cond(n);
+  });
+  const text = parts.join(g.op === "or" ? t("rules.sum.or") : t("rules.sum.and"));
+  if (g.not === true) return `${t("rules.sum.not")} (${text})`;
+  return root || parts.length < 2 ? text : `(${text})`;
 }

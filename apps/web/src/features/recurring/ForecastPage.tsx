@@ -119,6 +119,7 @@ export function ForecastPage() {
           />
           <Select
             label={t("fc.view")}
+            sort={false}
             options={[
               { id: FAMILY, label: t("fc.family") },
               ...accounts.map((a) => ({ id: a.id, label: a.name })),

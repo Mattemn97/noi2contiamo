@@ -286,6 +286,12 @@ def _check_refs(db: Session, me: Member, doc: Doc) -> None:
         refs += [("conditions.accountIds", Account, x) for x in c.accountIds or []]
         refs += [("conditions.payeeIds", Payee, x) for x in c.payeeIds or []]
         refs += [("conditions.memberIds", Member, x) for x in c.memberIds or []]
+        model_of = {"account": Account, "payee": Payee, "member": Member}
+        refs += [
+            ("conditions.expr", model_of[x.field], x.value)
+            for x in (c.expr.conditions() if c.expr else [])
+            if x.field in model_of
+        ]
         refs += [
             ("actions.categoryId", Category, a.categoryId),
             ("actions.payeeId", Payee, a.payeeId),

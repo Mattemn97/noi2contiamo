@@ -48,7 +48,7 @@ import { useRecurringData, writableRec, writableTx, type RecurringData } from ".
 
 const NONE = "none";
 const withNone = (options: readonly { id: string; label: string }[]) => [
-  { id: NONE, label: t("rec.none") },
+  { id: NONE, label: t("rec.none"), pinned: true },
   ...options,
 ];
 
@@ -236,6 +236,7 @@ function Editor({ data }: { readonly data: RecurringData }) {
           />
           <Select
             label={t("rec.preset")}
+            sort={false}
             options={PRESETS.map((p) => ({ id: p, label: t(`rec.preset.${p}`) }))}
             value={form.preset}
             onChange={(key) => {
@@ -246,6 +247,7 @@ function Editor({ data }: { readonly data: RecurringData }) {
             <>
               <Select
                 label={t("rec.unit")}
+                sort={false}
                 options={(["day", "week", "month", "year"] as const).map((u) => ({
                   id: u,
                   label: t(`rec.unit.${u}`),

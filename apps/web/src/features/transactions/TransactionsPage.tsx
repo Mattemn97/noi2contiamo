@@ -620,7 +620,7 @@ function BulkBar(props: BulkBarProps) {
           <span aria-live="polite">{t("tx.bulk.count", { count: String(props.count) })}</span>
           <Select
             label={t("tx.col.category")}
-            options={[...props.categories, { id: NO_CATEGORY, label: t("tx.noCategory") }]}
+            options={[...props.categories, { id: NO_CATEGORY, label: t("tx.noCategory"), pinned: true }]}
             value={categoryId}
             onChange={(key) => {
               setCategoryId(key === null ? null : String(key));
@@ -711,7 +711,7 @@ interface FiltersProps {
 }
 
 function Filters({ state, update, names, lookups }: FiltersProps) {
-  const all = (key: MessageKey = "tx.filter.all"): Option => ({ id: ALL, label: t(key) });
+  const all = (key: MessageKey = "tx.filter.all"): Option => ({ id: ALL, label: t(key), pinned: true });
   const pick = (value: string | null) => value ?? ALL;
   const fromKey = (key: string | number | null) => (key === null || key === ALL ? null : String(key));
 
@@ -719,6 +719,7 @@ function Filters({ state, update, names, lookups }: FiltersProps) {
     <div className={cx(styles.filters)}>
       <Select
         label={t("period.label")}
+        sort={false}
         options={PERIOD_PRESETS.map((p) => ({ id: p, label: t(PRESET_KEYS[p]) }))}
         value={state.preset}
         onChange={(key) => {
@@ -741,6 +742,7 @@ function Filters({ state, update, names, lookups }: FiltersProps) {
       ) : null}
       <Select
         label={t("tx.filter.type")}
+        sort={false}
         options={[
           all(),
           ...(["expense", "income", "transfer"] as const).map((id) => ({ id, label: t(TYPE_KEYS[id]) })),
@@ -763,7 +765,7 @@ function Filters({ state, update, names, lookups }: FiltersProps) {
         options={[
           all(),
           ...sorted(lookups.members.map((m) => ({ id: m.id, label: m.displayName }))),
-          { id: NONE, label: t("tx.commonFund") },
+          { id: NONE, label: t("tx.commonFund"), pinned: true },
         ]}
         value={pick(state.memberId)}
         onChange={(key) => {
@@ -775,7 +777,7 @@ function Filters({ state, update, names, lookups }: FiltersProps) {
         options={[
           all("tx.filter.allFem"),
           ...sorted(lookups.categories.map((c) => ({ id: c.id, label: names.category.get(c.id) ?? c.name }))),
-          { id: NONE, label: t("tx.noCategory") },
+          { id: NONE, label: t("tx.noCategory"), pinned: true },
         ]}
         value={pick(state.categoryId)}
         onChange={(key) => {
@@ -787,7 +789,7 @@ function Filters({ state, update, names, lookups }: FiltersProps) {
         options={[
           all(),
           ...sorted(lookups.payees.map((p) => ({ id: p.id, label: p.name }))),
-          { id: NONE, label: t("tx.noPayee") },
+          { id: NONE, label: t("tx.noPayee"), pinned: true },
         ]}
         value={pick(state.payeeId)}
         onChange={(key) => {

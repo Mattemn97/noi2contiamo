@@ -24,6 +24,18 @@ import styles from "../Field/Field.module.css";
 export interface Option {
   readonly id: string;
   readonly label: string;
+  /** Resta in cima, prima delle voci in ordine alfabetico (per esempio «Tutti» o «Nessuna»). */
+  readonly pinned?: boolean;
+}
+
+const collator = new Intl.Collator("it", { numeric: true, sensitivity: "base" });
+
+/** Voci fissate in cima nell'ordine dato, poi le altre in ordine alfabetico. */
+export function sortOptions(options: readonly Option[]): Option[] {
+  return [
+    ...options.filter((o) => o.pinned === true),
+    ...options.filter((o) => o.pinned !== true).sort((a, b) => collator.compare(a.label, b.label)),
+  ];
 }
 
 interface ListFieldProps {
@@ -31,6 +43,8 @@ interface ListFieldProps {
   readonly options: readonly Option[];
   readonly description?: string | undefined;
   readonly errorMessage?: string | undefined;
+  /** Falso per le liste che hanno un ordine proprio (periodi, unità, colonne del file...). */
+  readonly sort?: boolean;
 }
 
 function OptionList({ options }: { readonly options: readonly Option[] }) {
@@ -69,6 +83,7 @@ export function Select({
   description,
   errorMessage,
   placeholder = t("common.selectPlaceholder"),
+  sort = true,
   ...props
 }: SelectProps) {
   return (
@@ -80,7 +95,7 @@ export function Select({
       </AriaButton>
       <Help description={description} errorMessage={errorMessage} />
       <Popover className={cx(styles.popover)}>
-        <OptionList options={options} />
+        <OptionList options={sort ? sortOptions(options) : options} />
       </Popover>
     </AriaSelect>
   );
@@ -97,10 +112,15 @@ export function ComboBox({
   description,
   errorMessage,
   placeholder,
+  sort = true,
   ...props
 }: ComboBoxProps) {
   return (
-    <AriaComboBox {...props} className={cx(styles.field)} defaultItems={options}>
+    <AriaComboBox
+      {...props}
+      className={cx(styles.field)}
+      defaultItems={sort ? sortOptions(options) : options}
+    >
       <Label className={cx(styles.label)}>{label}</Label>
       <Group className={cx(styles.control)}>
         <Input className={cx(styles.bare)} placeholder={placeholder ?? ""} />

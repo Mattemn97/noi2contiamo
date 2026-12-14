@@ -1,5 +1,6 @@
 // Scrivere regole (spec 0007, AC-12..AC-15): destinatario dalla descrizione, regola da un movimento,
 // riordino e controlli in italiano.
+import { exprConditions, exprOnlyType, type RuleCondField } from "./expr";
 import type { WriteDocOf } from "../model/registry";
 import { ruleSchema, type Rule, type Transaction } from "../model/schemas";
 import { normalize } from "../normalize";
@@ -195,6 +196,16 @@ export function ruleIssues(rule: unknown, ctx: RuleContext): string[] {
   const { conditions: c, actions: a } = parsed.data;
   const issues: string[] = [];
   const has = (list: readonly { readonly id: string }[], id: string) => list.some((x) => x.id === id);
+  const conds = c.expr ? exprConditions(c.expr) : [];
+  const refs = (field: RuleCondField) => [
+    ...conds.flatMap((x) => (x.field === field ? [String(x.value)] : [])),
+  ];
+  if (refs("account").some((id) => !has(ctx.accounts, id)))
+    issues.push("un conto della condizione non esiste");
+  if (refs("payee").some((id) => !has(ctx.payees, id)))
+    issues.push("un destinatario della condizione non esiste");
+  if (refs("member").some((id) => !ctx.activeMemberIds.has(id)))
+    issues.push("un membro della condizione non è attivo");
   if (c.accountIds?.some((id) => !has(ctx.accounts, id))) issues.push("un conto della condizione non esiste");
   if (c.payeeIds?.some((id) => !has(ctx.payees, id)))
     issues.push("un destinatario della condizione non esiste");
@@ -203,7 +214,10 @@ export function ruleIssues(rule: unknown, ctx: RuleContext): string[] {
   if (a.categoryId) {
     const cat = ctx.categories.find((x) => x.id === a.categoryId);
     if (!cat) issues.push("la categoria non esiste");
-    else if (c.types && c.types.every((t) => t !== cat.kind))
+    else if (
+      (c.types && c.types.every((t) => t !== cat.kind)) ||
+      (c.expr && exprOnlyType(c.expr) !== null && exprOnlyType(c.expr) !== cat.kind)
+    )
       issues.push("la categoria non è del tipo dei movimenti scelti");
   }
   if (a.payeeId && !has(ctx.payees, a.payeeId)) issues.push("il destinatario non esiste");
@@ -221,7 +235,14 @@ export function ruleMissingRefs(rule: RuleLike, ctx: RuleContext): boolean {
   const payees = ids(ctx.payees);
   const categories = ids(ctx.categories);
   const { conditions: c, actions: a } = rule;
+  const conds = c.expr ? exprConditions(c.expr) : [];
   return (
+    conds.some(
+      (x) =>
+        (x.field === "account" && !accounts.has(x.value)) ||
+        (x.field === "payee" && !payees.has(x.value)) ||
+        (x.field === "member" && !ctx.activeMemberIds.has(x.value)),
+    ) ||
     (c.accountIds ?? []).some((id) => !accounts.has(id)) ||
     (c.payeeIds ?? []).some((id) => !payees.has(id)) ||
     (c.memberIds ?? []).some((id) => !ctx.activeMemberIds.has(id)) ||

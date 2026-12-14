@@ -141,7 +141,7 @@ function CategoryForm({
           label={t("categories.parent")}
           description={t("categories.parentHelp")}
           options={[
-            { id: NONE, label: t("categories.parentNone") },
+            { id: NONE, label: t("categories.parentNone"), pinned: true },
             ...parents.map((c) => ({ id: c.id, label: c.name })),
           ]}
           value={parentId}
@@ -153,7 +153,7 @@ function CategoryForm({
       <Select
         label={t("categories.color")}
         options={[
-          { id: NONE, label: t("categories.colorNone") },
+          { id: NONE, label: t("categories.colorNone"), pinned: true },
           ...CATEGORY_COLORS.map((c, i) => ({ id: c, label: t("categories.colorN", { n: String(i + 1) }) })),
         ]}
         value={color}

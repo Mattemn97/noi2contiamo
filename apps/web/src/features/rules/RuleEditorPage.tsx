@@ -8,6 +8,7 @@ import {
   ruleFromTransaction,
   ruleIssues,
   ruleSchema,
+  exprOnlyType,
   type RuleLike,
 } from "@noi2contiamo/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,9 +24,7 @@ import {
   ComboBox,
   EmptyState,
   ErrorState,
-  MoneyField,
   PageHeader,
-  SegmentedControl,
   Select,
   Skeleton,
   Switch,
@@ -38,10 +37,10 @@ import { categoryLabel } from "../catalog/CategoriesPage";
 import { useFamily } from "../guards";
 import { SplitEditor } from "../split/SplitEditor";
 import { ApplyRulesButton } from "./ApplyRulesButton";
-import { emptyForm, formOf, ruleOf, type DescOp, type EntryKind, type RuleFormState } from "./ruleForm";
+import { emptyForm, exprOf, firstDescription, formOf, ruleOf, type RuleFormState } from "./ruleForm";
+import { RuleExprEditor } from "./RuleExprEditor";
 import { RulePreview } from "./RulePreview";
 import { useRuleEngine, type RuleEngine } from "./useRules";
-import own from "./rules.module.css";
 
 const NONE = "__none__";
 
@@ -94,10 +93,6 @@ export function RuleEditorPage() {
       saved={null}
     />
   );
-}
-
-function toggle<T>(list: readonly T[], item: T, on: boolean): T[] {
-  return on ? [...list.filter((x) => x !== item), item] : list.filter((x) => x !== item);
 }
 
 function RuleForm({
@@ -171,12 +166,16 @@ function RuleForm({
 
   const accounts = pickable(engine.accounts);
   const categories = pickable(engine.categories, form.categoryId)
-    .filter((c) => form.types.length !== 1 || c.kind === form.types[0])
+    .filter((c) => {
+      const only = exprOnlyType(exprOf(form.expr));
+      return only === null || c.kind === only;
+    })
     .map((c) => ({ id: c.id, label: categoryLabel(c, engine.categories) }))
     .sort((a, b) => a.label.localeCompare(b.label, "it"));
   const payeeOptions = pickable(engine.payees).map((p) => ({ id: p.id, label: p.name }));
   const activeMembers = engine.members.filter((m) => m.leftAtMs === null);
-  const suggestedPayee = form.descOp !== "none" ? payeeNameFromDescription(form.descValue) : null;
+  const firstDesc = firstDescription(form.expr);
+  const suggestedPayee = firstDesc !== null ? payeeNameFromDescription(firstDesc) : null;
 
   return (
     <>
@@ -202,104 +201,15 @@ function RuleForm({
             </Switch>
             <fieldset className={cx(styles.stack)}>
               <legend>{t("rules.when")}</legend>
-              <SegmentedControl<"all" | "any">
-                label={t("rules.match")}
-                value={form.match}
-                onChange={(v) => {
-                  set("match", v);
+              <RuleExprEditor
+                value={form.expr}
+                onChange={(expr) => {
+                  set("expr", expr);
                 }}
-                options={[
-                  { id: "all", label: t("rules.match.all") },
-                  { id: "any", label: t("rules.match.any") },
-                ]}
-              />
-              <fieldset className={cx(own.group)}>
-                <legend>{t("rules.types")}</legend>
-                {(["expense", "income"] as const satisfies readonly EntryKind[]).map((kind) => (
-                  <Checkbox
-                    key={kind}
-                    isSelected={form.types.includes(kind)}
-                    onChange={(on) => {
-                      set("types", toggle(form.types, kind, on));
-                    }}
-                  >
-                    {t(kind === "expense" ? "tx.type.expense" : "tx.type.income")}
-                  </Checkbox>
-                ))}
-              </fieldset>
-              <div className={cx(styles.stack)}>
-                <Select
-                  label={t("rules.descOp")}
-                  options={(["none", "contains", "startsWith", "equals", "pattern"] as const).map((op) => ({
-                    id: op,
-                    label: t(`rules.descOp.${op}`),
-                  }))}
-                  value={form.descOp}
-                  onChange={(key) => {
-                    set("descOp", (key ?? "none") as DescOp);
-                  }}
-                />
-                {form.descOp !== "none" ? (
-                  <TextField
-                    label={t("rules.descValue")}
-                    description={t("rules.descHelp")}
-                    value={form.descValue}
-                    onChange={(v) => {
-                      set("descValue", v);
-                    }}
-                  />
-                ) : null}
-              </div>
-              {accounts.length > 0 ? (
-                <fieldset className={cx(own.group)}>
-                  <legend>{t("rules.accounts")}</legend>
-                  {accounts.map((a) => (
-                    <Checkbox
-                      key={a.id}
-                      isSelected={form.accountIds.includes(a.id)}
-                      onChange={(on) => {
-                        set("accountIds", toggle(form.accountIds, a.id, on));
-                      }}
-                    >
-                      {a.name}
-                    </Checkbox>
-                  ))}
-                </fieldset>
-              ) : null}
-              <fieldset className={cx(own.group)}>
-                <legend>{t("rules.members")}</legend>
-                {activeMembers.map((m) => (
-                  <Checkbox
-                    key={m.id}
-                    isSelected={form.memberIds.includes(m.id)}
-                    onChange={(on) => {
-                      set("memberIds", toggle(form.memberIds, m.id, on));
-                    }}
-                  >
-                    {m.displayName}
-                  </Checkbox>
-                ))}
-              </fieldset>
-              <Select
-                label={t("rules.payeeIs")}
-                options={[{ id: NONE, label: t("rules.payeeAny") }, ...payeeOptions]}
-                value={form.payeeIds[0] ?? NONE}
-                onChange={(key) => {
-                  set("payeeIds", key === null || key === NONE ? [] : [String(key)]);
-                }}
-              />
-              <MoneyField
-                label={t("rules.amountMin")}
-                value={form.amountMin}
-                onChange={(v) => {
-                  set("amountMin", v);
-                }}
-              />
-              <MoneyField
-                label={t("rules.amountMax")}
-                value={form.amountMax}
-                onChange={(v) => {
-                  set("amountMax", v);
+                choices={{
+                  account: accounts.map((a) => ({ id: a.id, label: a.name })),
+                  payee: payeeOptions,
+                  member: activeMembers.map((m) => ({ id: m.id, label: m.displayName })),
                 }}
               />
             </fieldset>
@@ -309,7 +219,7 @@ function RuleForm({
                 label={t("rules.transfer")}
                 description={t("rules.transferHelp")}
                 options={[
-                  { id: NONE, label: t("rules.none") },
+                  { id: NONE, label: t("rules.none"), pinned: true },
                   ...accounts.map((a) => ({ id: a.id, label: a.name })),
                 ]}
                 value={form.transferAccountId ?? NONE}
@@ -320,7 +230,7 @@ function RuleForm({
               {form.transferAccountId ? null : (
                 <Select
                   label={t("rules.setCategory")}
-                  options={[{ id: NONE, label: t("rules.none") }, ...categories]}
+                  options={[{ id: NONE, label: t("rules.none"), pinned: true }, ...categories]}
                   value={form.categoryId ?? NONE}
                   onChange={(key) => {
                     set("categoryId", key === null || key === NONE ? null : String(key));
