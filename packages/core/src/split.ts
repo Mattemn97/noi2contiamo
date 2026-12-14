@@ -95,12 +95,32 @@ export function equalSplit(memberIds: readonly MemberId[]): SplitSpec {
  * privato (sempre 100% al proprietario) > manuale > regola > categoria > proprietario del conto
  * (solo entrate su conto personale) > famiglia.
  */
+/** Divisione della famiglia vuota: nessuna divisione predefinita, ogni spesa resta a chi la paga. */
+export const isNoSplit = (spec: Pick<SplitSpec, "shares">): boolean => Object.keys(spec.shares).length === 0;
+
+/**
+ * Di chi è la cassa comune (un conto senza proprietario): la divisione della famiglia, oppure, se la
+ * famiglia non ne ha, parti uguali tra i membri che hanno un conto.
+ */
+export function commonFundSplit(
+  family: SplitSpec,
+  accounts: readonly { readonly ownerMemberId: MemberId | null }[],
+): SplitSpec | null {
+  if (!isNoSplit(family)) return family;
+  const owners = [...new Set(accounts.flatMap((a) => (a.ownerMemberId ? [a.ownerMemberId] : [])))].sort();
+  return owners.length > 0 ? equalSplit(owners) : null;
+}
+
 export interface SplitSources {
   readonly privateOwner?: MemberId | null | undefined;
   readonly manual?: { readonly kind: "bp" | "cents"; readonly shares: Shares } | null | undefined;
   readonly rule?: SplitSpec | null | undefined;
   readonly category?: SplitSpec | null | undefined;
   readonly incomeOwner?: MemberId | null | undefined;
+  /** Chi paga (o il proprietario del conto): con la famiglia senza divisione la spesa resta sua. */
+  readonly payer?: MemberId | null | undefined;
+  /** Divisione della cassa comune, quando la famiglia non ne ha una e non paga un membro. */
+  readonly commonFund?: SplitSpec | null | undefined;
   readonly family: SplitSpec;
 }
 
@@ -111,6 +131,11 @@ export function resolveSplit(sources: SplitSources): TransactionSplit {
   if (sources.rule) return { kind: "bp", source: "rule", shares: { ...sources.rule.shares } };
   if (sources.category) return { kind: "bp", source: "category", shares: { ...sources.category.shares } };
   if (sources.incomeOwner) return { ...soloSplit(sources.incomeOwner), source: "default" };
+  if (isNoSplit(sources.family)) {
+    if (sources.payer) return { ...soloSplit(sources.payer), source: "default" };
+    if (sources.commonFund)
+      return { kind: "bp", source: "default", shares: { ...sources.commonFund.shares } };
+  }
   return { kind: "bp", source: "default", shares: { ...sources.family.shares } };
 }
 

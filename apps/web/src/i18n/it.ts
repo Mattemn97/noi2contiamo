@@ -288,6 +288,10 @@ export const it = {
   "family.split.help":
     "Le nuove entrate e spese si dividono così quando la categoria non ha una divisione propria. Le quote devono fare 100%.",
   "family.split.save": "Salva divisione",
+  "family.split.noneHelp":
+    "Lascia tutte le quote a 0 per non avere una divisione predefinita: ogni spesa resta a chi la paga e non sposta il saldo. Dividi solo quelle comuni, con le categorie, le regole o a mano.",
+  "family.split.noneActive":
+    "Ora non c'è una divisione predefinita: ogni spesa resta a chi la paga. Le spese della cassa comune si dividono in parti uguali.",
   "family.split.saved":
     "Divisione della famiglia salvata. Per aggiornare i movimenti già registrati premi Ricalcola nella pagina del saldo.",
   "family.split.error": "Le quote devono sommare esattamente a 100%, solo tra i membri attivi.",

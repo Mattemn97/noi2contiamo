@@ -381,6 +381,12 @@ function DefaultSplitCard({ current, active }: { current: FamilySummary; active:
   );
   const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
+    // Tutte le quote vuote o a zero: nessuna divisione predefinita, ogni spesa resta a chi la paga.
+    if (Object.values(draft.shares).every((v) => v === null || v === 0)) {
+      setInvalid(false);
+      save.mutate({ kind: "bp", shares: {} });
+      return;
+    }
     const checked = checkSplit(draft, 0);
     if (!checked.ok) {
       setInvalid(true);
@@ -393,6 +399,11 @@ function DefaultSplitCard({ current, active }: { current: FamilySummary; active:
     <Card title={t("family.split.title")} as="section">
       <form className={cx(styles.form)} onSubmit={onSubmit} noValidate>
         <p className={cx(styles.muted)}>{t("family.split.help")}</p>
+        <p className={cx(styles.muted)}>
+          {Object.keys(current.family.defaultSplit.shares).length === 0
+            ? t("family.split.noneActive")
+            : t("family.split.noneHelp")}
+        </p>
         <SplitEditor members={active} value={draft} onChange={setDraft} />
         {invalid || save.isError ? (
           <p role="alert" className={cx(styles.error)}>

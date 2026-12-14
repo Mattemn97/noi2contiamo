@@ -6,7 +6,7 @@ import type { WriteDocOf } from "./model/registry";
 import type { Account, Family, Transaction } from "./model/schemas";
 import type { DateRange } from "./register";
 import { err, ok, type Result } from "./result";
-import { allocateShares, memberAmounts } from "./split";
+import { allocateShares, commonFundSplit, memberAmounts } from "./split";
 
 export type BalanceTx = Pick<
   Transaction,
@@ -102,7 +102,12 @@ const scale = (amounts: Readonly<Record<MemberId, number>>, sign: 1 | -1): Recor
 function txContributions(tx: BalanceTx, ctx: Pick<BalanceContext, "accounts" | "family">): Contribution[] {
   /** Importo di una parte: a un membro, oppure diviso tra i membri se è la cassa comune. */
   const ofParty = (party: MemberId | null, amount: number): Record<MemberId, number> =>
-    party === null ? allocateShares(amount, ctx.family.defaultSplit.shares) : { [party]: amount };
+    party === null
+      ? allocateShares(
+          amount,
+          (commonFundSplit(ctx.family.defaultSplit, ctx.accounts) ?? ctx.family.defaultSplit).shares,
+        )
+      : { [party]: amount };
   if (tx.type === "transfer") {
     const giver = tx.settlement ? tx.settlement.fromMemberId : partyOf(tx.accountId, ctx.accounts);
     const taker = tx.settlement ? tx.settlement.toMemberId : partyOf(tx.toAccountId, ctx.accounts);

@@ -34,6 +34,14 @@ export const splitSpecSchema = z
   .strictObject({ kind: z.literal("bp"), shares: z.record(idSchema, bpSchema) })
   .refine((s) => sumOf(s.shares) === FULL_BP, "le quote devono sommare a 10000");
 
+/** Divisione della famiglia: come `splitSpecSchema`, oppure vuota (nessuna divisione: a chi paga). */
+export const familySplitSchema = z
+  .strictObject({ kind: z.literal("bp"), shares: z.record(idSchema, bpSchema) })
+  .refine(
+    (s) => Object.keys(s.shares).length === 0 || sumOf(s.shares) === FULL_BP,
+    "le quote devono sommare a 10000",
+  );
+
 export const transactionSplitSchema = z
   .strictObject({
     kind: z.enum(["bp", "cents"]),
@@ -70,7 +78,7 @@ export const familySchema = z.strictObject({
     .string()
     .regex(/^[A-Z]{3}$/)
     .default("EUR"),
-  defaultSplit: splitSpecSchema,
+  defaultSplit: familySplitSchema,
   schemaVersion: z.int().positive().default(1),
   createdByUserId: userIdSchema,
   ...auditShape,

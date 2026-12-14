@@ -204,3 +204,25 @@ describe("divisione della famiglia (AC-7)", () => {
     expect(familySplitIssues(soloSplit(A), new Set([B]))).toHaveLength(1);
   });
 });
+
+describe("famiglia senza divisione predefinita", () => {
+  const M = "0190a000-0000-7000-8000-00000000000a";
+  const F = "0190a000-0000-7000-8000-00000000000b";
+  const accounts = [
+    { id: "personale-m", ownerMemberId: M },
+    { id: "personale-f", ownerMemberId: F },
+    { id: "comune", ownerMemberId: null },
+  ];
+  const ctx = { family: { defaultSplit: { kind: "bp" as const, shares: {} } }, categories: [], accounts };
+  const tx = (accountId: string) =>
+    ({ type: "expense", categoryId: null, accountId, visibility: "shared", ownerMemberId: null }) as const;
+
+  it("la spesa resta a chi la paga, la cassa comune si divide in parti uguali", () => {
+    expect(autoSplit(tx("personale-f"), ctx).shares).toEqual({ [F]: 10000 });
+    expect(autoSplit(tx("comune"), ctx).shares).toEqual({ [M]: 5000, [F]: 5000 });
+  });
+
+  it("è una divisione valida della famiglia", () => {
+    expect(familySplitIssues({ kind: "bp", shares: {} }, new Set([M, F]))).toEqual([]);
+  });
+});

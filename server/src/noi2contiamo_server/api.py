@@ -21,6 +21,7 @@ from .schemas import (
     CreateFamily,
     Credentials,
     FamilyDoc,
+    FamilySplit,
     FamilySummary,
     InviteToken,
     NewInvite,
@@ -28,7 +29,6 @@ from .schemas import (
     PutOp,
     Registration,
     SessionOut,
-    SplitSpec,
     UserOut,
 )
 from .scope import active_member
@@ -200,7 +200,7 @@ def create_family(body: CreateFamily, user: CurrentUser, db: Db) -> CreatedFamil
 
 
 @router.put("/families/{family_id}/default-split", status_code=status.HTTP_204_NO_CONTENT)
-def set_default_split(family_id: uuid.UUID, body: SplitSpec, user: CurrentUser, db: Db) -> None:
+def set_default_split(family_id: uuid.UUID, body: FamilySplit, user: CurrentUser, db: Db) -> None:
     """Divisione predefinita della famiglia (spec 0004, AC-7): ogni membro attivo, chiavi = membri attivi."""
     me = member_of(db, family_id, user)
     active = {

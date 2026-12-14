@@ -58,6 +58,19 @@ class SplitSpec(Strict):
         return self
 
 
+class FamilySplit(Strict):
+    """Divisione della famiglia: quote che sommano a 10000, oppure vuota (ogni spesa a chi la paga)."""
+
+    kind: Literal["bp"]
+    shares: dict[Id, Bp]
+
+    @model_validator(mode="after")
+    def _sum(self) -> "FamilySplit":
+        if self.shares and sum(self.shares.values()) != FULL_BP:
+            raise ValueError("le quote devono sommare a 10000")
+        return self
+
+
 class TransactionSplit(Strict):
     kind: Literal["bp", "cents"]
     source: Literal["default", "category", "rule", "manual"]
@@ -512,7 +525,7 @@ class FamilyDoc(BaseModel):
     id: Id
     name: Name
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")] = "EUR"
-    default_split: SplitSpec
+    default_split: FamilySplit
     schema_version: Annotated[StrictInt, Field(ge=1)] = 1
     created_by_user_id: UserId
     created_at_ms: Ms
