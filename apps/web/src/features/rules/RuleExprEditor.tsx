@@ -59,6 +59,7 @@ export function RuleExprEditor({
   return (
     <div className={cx(own.expr)}>
       <p className={cx(own.help)}>{t("rules.expr.help")}</p>
+      <p className={cx(own.help)}>{t("rules.descHelp")}</p>
       <GroupView group={value} path={[]} update={update} choices={choices} />
     </div>
   );
@@ -246,7 +247,6 @@ function CondValue({
           />
           <TextField
             label={t("rules.descValue")}
-            description={t("rules.descHelp")}
             value={cond.value}
             onChange={(v) => {
               set({ ...cond, value: v });

@@ -40,6 +40,7 @@ import { ApplyRulesButton } from "./ApplyRulesButton";
 import { emptyForm, exprOf, firstDescription, formOf, ruleOf, type RuleFormState } from "./ruleForm";
 import { RuleExprEditor } from "./RuleExprEditor";
 import { RulePreview } from "./RulePreview";
+import own from "./rules.module.css";
 import { useRuleEngine, type RuleEngine } from "./useRules";
 
 const NONE = "__none__";
@@ -182,7 +183,7 @@ function RuleForm({
       <PageHeader title={t(saved ? "rules.editTitle" : "rules.new")} subtitle={family.name} />
       <div className={cx(styles.stack)}>
         <Card>
-          <form className={cx(styles.form)} onSubmit={onSubmit} noValidate>
+          <form className={cx(own.form)} onSubmit={onSubmit} noValidate>
             <TextField
               label={t("rules.name")}
               isRequired
@@ -199,100 +200,102 @@ function RuleForm({
             >
               {t("rules.enabled")}
             </Switch>
-            <fieldset className={cx(styles.stack)}>
-              <legend>{t("rules.when")}</legend>
-              <RuleExprEditor
-                value={form.expr}
-                onChange={(expr) => {
-                  set("expr", expr);
-                }}
-                choices={{
-                  account: accounts.map((a) => ({ id: a.id, label: a.name })),
-                  payee: payeeOptions,
-                  member: activeMembers.map((m) => ({ id: m.id, label: m.displayName })),
-                }}
-              />
-            </fieldset>
-            <fieldset className={cx(styles.stack)}>
-              <legend>{t("rules.then")}</legend>
-              <Select
-                label={t("rules.transfer")}
-                description={t("rules.transferHelp")}
-                options={[
-                  { id: NONE, label: t("rules.none"), pinned: true },
-                  ...accounts.map((a) => ({ id: a.id, label: a.name })),
-                ]}
-                value={form.transferAccountId ?? NONE}
-                onChange={(key) => {
-                  set("transferAccountId", key === null || key === NONE ? null : String(key));
-                }}
-              />
-              {form.transferAccountId ? null : (
-                <Select
-                  label={t("rules.setCategory")}
-                  options={[{ id: NONE, label: t("rules.none"), pinned: true }, ...categories]}
-                  value={form.categoryId ?? NONE}
-                  onChange={(key) => {
-                    set("categoryId", key === null || key === NONE ? null : String(key));
+            <div className={cx(own.columns)}>
+              <fieldset className={cx(styles.stack)}>
+                <legend>{t("rules.when")}</legend>
+                <RuleExprEditor
+                  value={form.expr}
+                  onChange={(expr) => {
+                    set("expr", expr);
+                  }}
+                  choices={{
+                    account: accounts.map((a) => ({ id: a.id, label: a.name })),
+                    payee: payeeOptions,
+                    member: activeMembers.map((m) => ({ id: m.id, label: m.displayName })),
                   }}
                 />
-              )}
-              <ComboBox
-                label={t("rules.setPayee")}
-                description={t("rules.setPayeeHelp")}
-                options={payeeOptions}
-                allowsCustomValue
-                inputValue={form.payeeText}
-                onInputChange={(v) => {
-                  set("payeeText", v);
-                }}
-              />
-              {suggestedPayee && form.payeeText.trim() === "" ? (
-                <div className={cx(styles.actions)}>
-                  <span className={cx(styles.muted)}>
-                    {t("rules.suggestPayee", { name: suggestedPayee })}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => {
-                      set("payeeText", suggestedPayee);
+              </fieldset>
+              <fieldset className={cx(styles.stack)}>
+                <legend>{t("rules.then")}</legend>
+                <Select
+                  label={t("rules.transfer")}
+                  description={t("rules.transferHelp")}
+                  options={[
+                    { id: NONE, label: t("rules.none"), pinned: true },
+                    ...accounts.map((a) => ({ id: a.id, label: a.name })),
+                  ]}
+                  value={form.transferAccountId ?? NONE}
+                  onChange={(key) => {
+                    set("transferAccountId", key === null || key === NONE ? null : String(key));
+                  }}
+                />
+                {form.transferAccountId ? null : (
+                  <Select
+                    label={t("rules.setCategory")}
+                    options={[{ id: NONE, label: t("rules.none"), pinned: true }, ...categories]}
+                    value={form.categoryId ?? NONE}
+                    onChange={(key) => {
+                      set("categoryId", key === null || key === NONE ? null : String(key));
                     }}
-                  >
-                    {t("rules.useSuggestion", { name: suggestedPayee })}
-                  </Button>
-                </div>
-              ) : null}
-              {form.transferAccountId ? null : (
-                <>
-                  <Checkbox
-                    isSelected={form.splitOn}
-                    onChange={(v) => {
-                      set("splitOn", v);
-                    }}
-                  >
-                    {t("rules.setSplit")}
-                  </Checkbox>
-                  {form.splitOn ? (
-                    <SplitEditor
-                      members={engine.members}
-                      value={form.split}
-                      onChange={(v) => {
-                        set("split", v);
+                  />
+                )}
+                <ComboBox
+                  label={t("rules.setPayee")}
+                  description={t("rules.setPayeeHelp")}
+                  options={payeeOptions}
+                  allowsCustomValue
+                  inputValue={form.payeeText}
+                  onInputChange={(v) => {
+                    set("payeeText", v);
+                  }}
+                />
+                {suggestedPayee && form.payeeText.trim() === "" ? (
+                  <div className={cx(styles.actions)}>
+                    <span className={cx(styles.muted)}>
+                      {t("rules.suggestPayee", { name: suggestedPayee })}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        set("payeeText", suggestedPayee);
                       }}
-                    />
-                  ) : null}
-                </>
-              )}
-              <Checkbox
-                isSelected={form.recurring}
-                onChange={(v) => {
-                  set("recurring", v);
-                }}
-              >
-                {t("rules.recurring")}
-              </Checkbox>
-            </fieldset>
+                    >
+                      {t("rules.useSuggestion", { name: suggestedPayee })}
+                    </Button>
+                  </div>
+                ) : null}
+                {form.transferAccountId ? null : (
+                  <>
+                    <Checkbox
+                      isSelected={form.splitOn}
+                      onChange={(v) => {
+                        set("splitOn", v);
+                      }}
+                    >
+                      {t("rules.setSplit")}
+                    </Checkbox>
+                    {form.splitOn ? (
+                      <SplitEditor
+                        members={engine.members}
+                        value={form.split}
+                        onChange={(v) => {
+                          set("split", v);
+                        }}
+                      />
+                    ) : null}
+                  </>
+                )}
+                <Checkbox
+                  isSelected={form.recurring}
+                  onChange={(v) => {
+                    set("recurring", v);
+                  }}
+                >
+                  {t("rules.recurring")}
+                </Checkbox>
+              </fieldset>
+            </div>
             {showIssues && issues.length > 0 ? (
               <ul role="alert" className={cx(styles.error)}>
                 {issues.map((issue) => (
