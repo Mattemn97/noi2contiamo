@@ -13,6 +13,7 @@ import { UiProvider } from "./ui";
 import "./ui/tokens.css";
 import "./ui/accents.css";
 import "./ui/base.css";
+import { BusyIndicator } from "./ui/BusyIndicator";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Elemento #root mancante");
@@ -49,6 +50,7 @@ function render(adapter: DataAdapter, container: HTMLElement) {
         <AdapterProvider adapter={adapter}>
           <QueryClientProvider client={createQueryClient()}>
             <Suspense fallback={null}>{page}</Suspense>
+            <BusyIndicator />
           </QueryClientProvider>
         </AdapterProvider>
       </UiProvider>

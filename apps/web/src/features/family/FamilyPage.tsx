@@ -45,15 +45,18 @@ export function pendingInvites(invites: readonly Invite[], nowMs: number): Invit
     .sort((a, b) => b.createdAtMs - a.createdAtMs);
 }
 
-function useFamilyMutation<T>(fn: (input: T) => Promise<unknown>, onDone?: (input: T) => void) {
+function useFamilyMutation<T>(
+  fn: (input: T) => Promise<unknown>,
+  onDone?: (input: T, result: unknown) => void,
+) {
   const client = useQueryClient();
   const { family } = useFamily();
   return useMutation({
     mutationFn: fn,
-    onSuccess: async (_data, input) => {
+    onSuccess: async (result, input) => {
       await client.invalidateQueries({ queryKey: keys.family(family.id) });
       await client.invalidateQueries({ queryKey: keys.families });
-      onDone?.(input);
+      onDone?.(input, result);
     },
   });
 }

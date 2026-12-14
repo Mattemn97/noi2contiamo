@@ -288,7 +288,8 @@ export const it = {
   "family.split.help":
     "Le nuove entrate e spese si dividono così quando la categoria non ha una divisione propria. Le quote devono fare 100%.",
   "family.split.save": "Salva divisione",
-  "family.split.saved": "Divisione della famiglia salvata.",
+  "family.split.saved":
+    "Divisione della famiglia salvata. Per aggiornare i movimenti già registrati premi Ricalcola nella pagina del saldo.",
   "family.split.error": "Le quote devono sommare esattamente a 100%, solo tra i membri attivi.",
   "tx.error.split": "Le quote della divisione devono fare esattamente 100% o l'importo del movimento.",
   "tx.col.split": "Divisione",
@@ -357,7 +358,8 @@ export const it = {
   "balance.netHelp":
     "Saldo positivo: gli altri devono soldi a quel membro. Negativo: deve soldi agli altri. La cassa comune vale per i membri secondo la divisione della famiglia.",
   "balance.recalculate": "Ricalcola",
-  "balance.recalculated": "Saldo ricalcolato dai movimenti aggiornati.",
+  "app.busy": "Sto salvando…",
+  "balance.recalculated": "Saldo ricalcolato: divisione aggiornata su {count} movimenti.",
   "balance.breakdown": "Da cosa è composto il saldo",
   "balance.items": "{count} movimenti",
   "balance.breakdownHelp":

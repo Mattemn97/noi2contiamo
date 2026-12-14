@@ -46,7 +46,9 @@ import { useFamily } from "../guards";
 import styles from "../layout.module.css";
 import local from "./balance.module.css";
 import { BalanceBreakdown } from "./BalanceBreakdown";
-import { ReapplyButton } from "../split/ReapplyButton";
+import { pendingReapply } from "../split/ReapplyButton";
+import { withoutAudit } from "../transactions/newTransaction";
+import { chunkOps, type CommitOp } from "@noi2contiamo/data";
 
 const asDate = (iso: string) => parseDate(iso).toDate(getLocalTimeZone());
 
@@ -72,6 +74,28 @@ export function BalancePage() {
   const [settling, setSettling] = useState<SettlementPayment | null>(null);
   const client = useQueryClient();
   const toast = useToast();
+  const adapter = useAdapter();
+  // Ricalcola: rimette la divisione automatica (famiglia, categoria, proprietario) sui movimenti che non
+  // sono stati divisi a mano o da una regola, poi rilegge tutto.
+  const recalc = useMutation({
+    mutationFn: async () => {
+      const txs = await pendingReapply(adapter, family.id);
+      const ops: CommitOp[] = txs.map((tx) => ({
+        type: "put",
+        collection: "transactions",
+        doc: withoutAudit(tx),
+      }));
+      for (const chunk of chunkOps(ops)) unwrap(await adapter.commit(family.id, chunk));
+      return txs.length;
+    },
+    onSuccess: async (count) => {
+      await client.invalidateQueries({ queryKey: keys.family(family.id) });
+      toast.show({ message: t("balance.recalculated", { count: String(count) }) });
+    },
+    onError: () => {
+      toast.show({ message: t("split.reapply.error") });
+    },
+  });
 
   if (transactions.isPending || accounts.isPending || members.isPending) return <Skeleton lines={6} />;
   if (transactions.isError || accounts.isError || members.isError)
@@ -102,16 +126,13 @@ export function BalancePage() {
         actions={
           <div className={cx(styles.actions)}>
             <Button
-              variant="secondary"
-              isPending={transactions.isFetching}
+              isPending={recalc.isPending}
               onPress={() => {
-                void client.invalidateQueries({ queryKey: keys.family(family.id) });
-                toast.show({ message: t("balance.recalculated") });
+                recalc.mutate();
               }}
             >
               {t("balance.recalculate")}
             </Button>
-            <ReapplyButton familyId={family.id} />
           </div>
         }
       />
