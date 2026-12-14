@@ -394,21 +394,23 @@ function TransactionForm({ existing }: { readonly existing?: Transaction }) {
     <>
       <PageHeader title={t(existing ? "tx.edit.title" : "tx.new.title")} subtitle={family.name} />
       <Card>
-        <form className={cx(styles.form)} onSubmit={onSubmit} noValidate>
-          <SegmentedControl<FormType>
-            label={t("tx.type")}
-            value={type}
-            onChange={(next) => {
-              setType(next);
-              setCategoryId(null);
-              setTouched((prev) => new Set([...prev].filter((f) => f !== "category")));
-            }}
-            options={[
-              { id: "expense", label: t("tx.type.expense") },
-              { id: "income", label: t("tx.type.income") },
-              { id: "transfer", label: t("tx.type.transfer") },
-            ]}
-          />
+        <form className={cx(styles.form, styles.wideForm)} onSubmit={onSubmit} noValidate>
+          <div className={cx(styles.span)}>
+            <SegmentedControl<FormType>
+              label={t("tx.type")}
+              value={type}
+              onChange={(next) => {
+                setType(next);
+                setCategoryId(null);
+                setTouched((prev) => new Set([...prev].filter((f) => f !== "category")));
+              }}
+              options={[
+                { id: "expense", label: t("tx.type.expense") },
+                { id: "income", label: t("tx.type.income") },
+                { id: "transfer", label: t("tx.type.transfer") },
+              ]}
+            />
+          </div>
           <MoneyField label={t("tx.amount")} isRequired value={amountCents} onChange={setAmountCents} />
           <DatePicker
             label={t("tx.date")}
@@ -516,7 +518,7 @@ function TransactionForm({ existing }: { readonly existing?: Transaction }) {
               {save.isError ? <li>{t("tx.error.save")}</li> : null}
             </ul>
           ) : null}
-          <div className={cx(styles.actions)}>
+          <div className={cx(styles.actions, styles.span)}>
             <Button type="submit" isPending={save.isPending}>
               {t("tx.save")}
             </Button>

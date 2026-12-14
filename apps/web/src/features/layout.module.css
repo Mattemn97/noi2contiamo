@@ -38,3 +38,20 @@
   display: grid;
   gap: var(--space-4);
 }
+
+/* Moduli lunghi: su schermi larghi i campi vanno su due colonne invece di restare stretti a sinistra. */
+.span {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 64rem) {
+  .wideForm {
+    max-width: 60rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6, 2rem);
+  }
+
+  .wideForm > :is(fieldset, ul, p) {
+    grid-column: 1 / -1;
+  }
+}

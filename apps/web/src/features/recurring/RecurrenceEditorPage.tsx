@@ -153,7 +153,7 @@ function Editor({ data }: { readonly data: RecurringData }) {
     <>
       <PageHeader title={existing ? existing.name : t("rec.add")} />
       <Card>
-        <form className={cx(styles.form)} onSubmit={onSubmit} noValidate>
+        <form className={cx(styles.form, styles.wideForm)} onSubmit={onSubmit} noValidate>
           <TextField
             label={t("rec.name")}
             isRequired
@@ -317,7 +317,7 @@ function Editor({ data }: { readonly data: RecurringData }) {
               {write.isError ? <li>{t("rec.error.save")}</li> : null}
             </ul>
           ) : null}
-          <div className={cx(styles.actions)}>
+          <div className={cx(styles.actions, styles.span)}>
             <Button variant="ghost" onPress={() => void navigate("/ricorrenti")}>
               {t("common.cancel")}
             </Button>
