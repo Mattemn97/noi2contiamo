@@ -5,7 +5,7 @@
 
 Web app open source per tenere la contabilità di coppia e di famiglia. Ognuno si registra, crea o entra in una famiglia, registra o importa i movimenti, divide le spese e vede chi deve quanto a chi. Pensata per uso privato e da installare in casa (self hosted), senza abbonamenti. L'interfaccia è in italiano, funziona da telefono (PWA) ed è disponibile in tema chiaro e scuro.
 
-**▶ Provala nel browser, senza installare niente: [mattemn97.github.io/noi2contiamo](https://mattemn97.github.io/noi2contiamo/)** (demo con dati inventati).
+**▶ Provala nel browser, senza installare niente: [matteo-filippini.it/noi2contiamo](https://www.matteo-filippini.it/noi2contiamo/)** (demo con dati inventati).
 
 Licenza [MIT](./LICENSE).
 

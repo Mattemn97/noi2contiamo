@@ -1,4 +1,4 @@
-// mf-theme: tema chiaro/scuro condiviso con https://mattemn97.github.io
+// mf-theme: tema chiaro/scuro condiviso con https://www.matteo-filippini.it
 // Va caricato nel <head>: applica subito il tema salvato per evitare il flash.
 (() => {
   const root = document.documentElement;
